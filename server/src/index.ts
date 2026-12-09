@@ -3,8 +3,6 @@ import dotenv from 'dotenv';
 import cors from "cors";
 import { Server } from "socket.io";
 import http from "http";
-import { time } from "console";
-import { disconnect } from "cluster";
 
 dotenv.config();
 const PORT = Number(process.env.PORT) || 4000;
@@ -33,10 +31,11 @@ const io = new Server (server, {
 io.on("connection", (socket)=>{
     console.log(`connection successful: ${socket.id}`);
 
-     socket.on("send_message", (data: {type: string; username: string})=>{
-      io.emit("recieve_message", {
+     socket.on("send_message", (data: {text: string; username: string})=>{
+      io.emit("receive_message", {
         ...data,
-        time: new Date().toISOString(),
+        time: new Date().toISOString(),// import { time } from "console";
+// import { disconnect } from "cluster";
       })
      })
 
@@ -48,3 +47,4 @@ io.on("connection", (socket)=>{
 server.listen(PORT, ()=> {
     console.log(`listening at http:localhost:${PORT}`);
 })
+
