@@ -1,0 +1,52 @@
+.join,
+.chat {
+  max-width: 500px;
+  margin: 40px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.messages {
+  height: 400px;
+  overflow-y: auto;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.msg {
+  background: #eee;
+  color: #111;
+  padding: 8px 12px;
+  border-radius: 8px;
+  max-width: 75%;
+  align-self: flex-start;
+}
+
+.msg.mine {
+  background: #cfe8ff;
+  align-self: flex-end;
+}
+
+.msg p {
+  margin: 4px 0;
+}
+
+.input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.input-row input {
+  flex: 1;
+}
+
+input,
+button {
+  padding: 8px 12px;
+  font-size: 1rem;
+}
