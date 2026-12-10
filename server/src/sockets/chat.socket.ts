@@ -1,4 +1,5 @@
 import { Server } from "socket.io";
+import { saveMessage } from "../services/message.service";
 
 interface IncomingMessage {
   text: string;
@@ -10,10 +11,15 @@ export const registerChatHandlers = (io: Server) => {
     console.log("User connected:", socket.id);
 
     socket.on("send_message", (data: IncomingMessage) => {
-      io.emit("receive_message", {
-        ...data,
-        time: new Date().toISOString(),
-      });
+        try {
+        const saved = await saveMessage({
+          text: data.text,
+          username: data.username,
+        });
+            io.emit("receive_message", saved);
+      } catch (err) {
+        console.error("Failed to save message:", err);
+      }
     });
 
     socket.on("disconnect", () => {
