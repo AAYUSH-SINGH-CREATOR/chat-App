@@ -1,5 +1,6 @@
-export interface Message{
-    username: string,
-    text: string,
-    time: string
+export interface Message {
+  id: number;
+  text: string;
+  username: string;
+  createdAt: string;
 }
