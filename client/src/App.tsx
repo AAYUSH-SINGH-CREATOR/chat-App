@@ -1,16 +1,4 @@
-
-// export default function App () {
-
-//   return(
-//     <div>
-//       <h1 className="font-extrabold text-red-400 text-8xl">
-//         Hello world
-//       </h1>
-//     </div>
-//   )
-// }
-
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { socket } from "./lib/socket";
 import type { Message } from "./types";
 import "./App.css";
@@ -20,20 +8,36 @@ function App() {
   const [joined, setJoined] = useState(false);
   const [text, setText] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
+  const bottomRef = useRef<HTMLDivElement>(null);
 
+  // Load message history once
+  useEffect(() => {
+    fetch("http://localhost:4000/api/messages")
+      .then((res) => {
+        if (!res.ok) throw new Error(`Server returned ${res.status}`);
+        return res.json();
+      })
+      .then((data: Message[]) => setMessages(data))
+      .catch((err) => console.error("Failed to load history", err));
+  }, []);
+
+  // Listen for live messages
   useEffect(() => {
     const handleReceive = (msg: Message) => {
-       console.log("Client got message:", msg); 
       setMessages((prev) => [...prev, msg]);
     };
 
     socket.on("receive_message", handleReceive);
 
-    // Cleanup: stop listening when the component unmounts
     return () => {
       socket.off("receive_message", handleReceive);
     };
   }, []);
+
+  // Scroll to the newest message
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const sendMessage = () => {
     if (!text.trim()) return;
@@ -49,6 +53,7 @@ function App() {
           placeholder="Your name"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && username.trim() && setJoined(true)}
         />
         <button onClick={() => username.trim() && setJoined(true)}>Join</button>
       </div>
@@ -60,16 +65,17 @@ function App() {
       <h2>Global Chat</h2>
 
       <div className="messages">
-        {messages.map((m, i) => (
+        {messages.map((m) => (
           <div
-            key={i}
+            key={m.id}
             className={m.username === username ? "msg mine" : "msg"}
           >
             <strong>{m.username}</strong>
             <p>{m.text}</p>
-            <small>{new Date(m.time).toLocaleTimeString()}</small>
+            <small>{new Date(m.createdAt).toLocaleTimeString()}</small>
           </div>
         ))}
+        <div ref={bottomRef} />
       </div>
 
       <div className="input-row">
