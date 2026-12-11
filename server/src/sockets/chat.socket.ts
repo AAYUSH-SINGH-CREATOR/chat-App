@@ -10,9 +10,9 @@ export const registerChatHandlers = (io: Server) => {
   io.on("connection", (socket) => {
     console.log("User connected:", socket.id);
 
-    socket.on("send_message", (data: IncomingMessage) => {
+    socket.on("send_message", async (data: IncomingMessage) => {
         try {
-        const saved = await saveMessage({
+        const  saved = await saveMessage({
           text: data.text,
           username: data.username,
         });

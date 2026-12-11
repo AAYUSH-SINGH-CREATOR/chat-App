@@ -9,5 +9,5 @@ export const getRecentMessages = async (limit = 50) => {
     orderBy: { createdAt: "desc" },
     take: limit,
   });
-  return messages.reverse(); // oldest first for display
+  return messages.reverse(); 
 };
