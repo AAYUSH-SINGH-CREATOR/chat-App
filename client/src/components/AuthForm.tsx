@@ -36,16 +36,22 @@ export default function AuthForm({ onSuccess }: AuthFormProps) {
     const cleanEmail = email.trim();
     const cleanUsername = username.trim();
 
-    if (mode === "register" && !cleanUsername) {
-      setError("Username is required");
-      return;
+    if (mode === "register") {
+      if (cleanUsername.length < 3 || cleanUsername.length > 20) {
+        setError("Username must be 3-20 characters");
+        return;
+      }
+      if (!/^[a-zA-Z0-9_]+$/.test(cleanUsername)) {
+        setError("Username can only use letters, numbers and _");
+        return;
+      }
+      if (password.length < 6 || password.length > 72) {
+        setError("Password must be 6-72 characters");
+        return;
+      }
     }
     if (!cleanEmail || !password) {
       setError("Email and password are required");
-      return;
-    }
-    if (mode === "register" && password.length < 6) {
-      setError("Password must be at least 6 characters");
       return;
     }
 
@@ -156,15 +162,21 @@ export default function AuthForm({ onSuccess }: AuthFormProps) {
                 autoCorrect="off"
                 spellCheck={false}
                 enterKeyHint="next"
+                minLength={3}
+                maxLength={20}
+                pattern="[a-zA-Z0-9_]+"
                 required
                 value={username}
                 onChange={(e) => {
                   setUsername(e.target.value);
                   if (error) setError(null);
                 }}
-                placeholder="aayush"
+                placeholder="aayush_01"
                 className="min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-2 focus:outline-offset-0 focus:outline-indigo-500"
               />
+              <p className="text-xs text-slate-400">
+                3–20 characters: letters, numbers, and underscores.
+              </p>
             </div>
           )}
 

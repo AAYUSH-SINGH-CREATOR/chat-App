@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { resolveAssetUrl } from "../lib/api";
 import type { DirectoryUser, PublicRoom, Room, User } from "../types";
 
 interface SidebarProps {
@@ -16,6 +17,7 @@ interface SidebarProps {
   onJoinRoom: (roomId: number) => Promise<void>;
   onOpenDirect: (userId: number) => Promise<void>;
   onRefreshPublicRooms: () => void;
+  onUploadAvatar: (file: File) => Promise<void>;
   onLogout: () => void;
 }
 
@@ -34,6 +36,7 @@ export default function Sidebar({
   onJoinRoom,
   onOpenDirect,
   onRefreshPublicRooms,
+  onUploadAvatar,
   onLogout,
 }: SidebarProps) {
   const [showNewRoom, setShowNewRoom] = useState(false);
@@ -44,6 +47,10 @@ export default function Sidebar({
   const [showBrowse, setShowBrowse] = useState(false);
   const [showPeople, setShowPeople] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
 
   const channels = rooms.filter((r) => !r.isDirect);
   const directs = rooms.filter((r) => r.isDirect);
@@ -88,11 +95,36 @@ export default function Sidebar({
     }
   };
 
+  const handleAvatarChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarError("Avatar must be 2 MB or less");
+      return;
+    }
+
+    setAvatarError(null);
+    setUploadingAvatar(true);
+    try {
+      await onUploadAvatar(file);
+    } catch (err) {
+      setAvatarError(
+        err instanceof Error ? err.message : "Failed to update avatar"
+      );
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
   const statusMeta = {
     connected: { label: "Live", dot: "bg-emerald-400" },
     connecting: { label: "Connecting", dot: "bg-amber-400 animate-pulse" },
     disconnected: { label: "Offline", dot: "bg-rose-400" },
   }[connectionState];
+
+  const myAvatar = resolveAssetUrl(currentUser.avatarUrl);
 
   return (
     <>
@@ -320,6 +352,7 @@ export default function Sidebar({
                   <ul className="space-y-1 max-h-44 overflow-y-auto">
                     {users.map((u) => {
                       const isOnline = onlineUserIds.has(u.id);
+                      const uAvatar = resolveAssetUrl(u.avatarUrl);
                       return (
                         <li key={u.id}>
                           <button
@@ -329,11 +362,24 @@ export default function Sidebar({
                             className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-200 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
                           >
                             <span className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`h-2 w-2 rounded-full shrink-0 ${
-                                  isOnline ? "bg-emerald-400" : "bg-slate-600"
-                                }`}
-                              />
+                              <span className="relative shrink-0">
+                                {uAvatar ? (
+                                  <img
+                                    src={uAvatar}
+                                    alt={u.username}
+                                    className="h-5 w-5 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="h-5 w-5 rounded-full bg-slate-800 flex items-center justify-center text-[10px] font-semibold text-indigo-300">
+                                    {u.username.charAt(0).toUpperCase()}
+                                  </span>
+                                )}
+                                <span
+                                  className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-slate-950 ${
+                                    isOnline ? "bg-emerald-400" : "bg-slate-600"
+                                  }`}
+                                />
+                              </span>
                               <span className="truncate">{u.username}</span>
                             </span>
                             <span className="text-[11px] text-indigo-400">
@@ -397,30 +443,56 @@ export default function Sidebar({
           </section>
         </div>
 
-        <div className="border-t border-slate-800 p-3 flex items-center justify-between gap-2 bg-slate-900/95">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className="h-8 w-8 shrink-0 rounded-full bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center text-xs font-semibold text-indigo-200"
-              aria-hidden="true"
+        <div className="border-t border-slate-800 p-3 bg-slate-900/95 space-y-2">
+          {avatarError && (
+            <p role="alert" className="text-[11px] text-rose-300 px-1">
+              {avatarError}
+            </p>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleAvatarChange}
+              />
+              <button
+                type="button"
+                disabled={uploadingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+                title="Change avatar (JPEG, PNG, WebP up to 2 MB)"
+                aria-label="Change avatar"
+                className="relative h-9 w-9 shrink-0 rounded-full bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center text-xs font-semibold text-indigo-200 overflow-hidden hover:ring-2 hover:ring-indigo-400 transition cursor-pointer disabled:opacity-50"
+              >
+                {myAvatar ? (
+                  <img
+                    src={myAvatar}
+                    alt={currentUser.username}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  currentUser.username.charAt(0).toUpperCase()
+                )}
+              </button>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-100 truncate">
+                  @{currentUser.username}
+                </p>
+                <p className="text-[11px] text-slate-400 truncate">
+                  {uploadingAvatar ? "Uploading avatar..." : currentUser.email}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="shrink-0 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
             >
-              {currentUser.username.charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-slate-100 truncate">
-                @{currentUser.username}
-              </p>
-              <p className="text-[11px] text-slate-400 truncate">
-                {currentUser.email}
-              </p>
-            </div>
+              Sign out
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="shrink-0 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
-          >
-            Sign out
-          </button>
         </div>
       </aside>
     </>
