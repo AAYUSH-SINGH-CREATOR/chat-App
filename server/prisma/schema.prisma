@@ -17,14 +17,38 @@ model Message {
   text      String
   createdAt DateTime @default(now())
   userId    Int
+  roomId    Int
   user      User     @relation(fields: [userId], references: [id])
+  room      Room     @relation(fields: [roomId], references: [id])
+  @@index([roomId, createdAt])
 }
 
 model User {
-  id           Int       @id @default(autoincrement())
-  username     String    @unique
-  email        String    @unique
+  id           Int          @id @default(autoincrement())
+  username     String       @unique
+  email        String       @unique
   passwordHash String
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime     @default(now())
   messages     Message[]
+  memberships  RoomMember[]
+}
+model Room {
+  id        Int          @id @default(autoincrement())
+  name      String?      @unique // null for direct messages
+  isDirect  Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  members   RoomMember[]
+  messages  Message[]
+}
+
+model RoomMember {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  roomId     Int
+  joinedAt   DateTime @default(now())
+  lastReadAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+  room       Room     @relation(fields: [roomId], references: [id])
+
+  @@unique([userId, roomId])
 }
