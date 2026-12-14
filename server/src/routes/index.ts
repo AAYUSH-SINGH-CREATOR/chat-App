@@ -8,6 +8,7 @@ import {
   joinRoom,
   openDirect,
   getRoomMessages,
+  searchRoom,
 } from "../controllers/room.controller";
 import { requireAuth, AuthRequest } from "../middleware/auth.middleware";
 
@@ -34,5 +35,6 @@ router.get("/api/rooms/public", safe(getPublicRooms));
 router.post("/api/rooms/direct", safe(openDirect));
 router.post("/api/rooms/:id/join", safe(joinRoom));
 router.get("/api/rooms/:id/messages", safe(getRoomMessages));
+router.get("/api/rooms/:id/search", safe(searchRoom));
 
 export default router;
