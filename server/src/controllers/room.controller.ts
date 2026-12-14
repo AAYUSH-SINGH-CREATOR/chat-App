@@ -1,8 +1,10 @@
-import { Response } from "express";
+import { Response, NextFunction } from "express";
 import { Server } from "socket.io";
 import { prisma } from "../config/prisma";
 import { AuthRequest } from "../middleware/auth.middleware";
-import { getMessages, isMember, searchMessages } from "../services/message.service";
+import { isMember, saveMessage, getMessages, searchMessages } from "../services/message.service";
+import { roomNameSchema, validate } from "../validation";
+
 
 const joinSockets = (req: AuthRequest, roomId: number, userId: number) => {
   const io = req.app.get("io") as Server;
@@ -12,7 +14,7 @@ const joinSockets = (req: AuthRequest, roomId: number, userId: number) => {
 export const listUsers = async (req: AuthRequest, res: Response) => {
   const users = await prisma.user.findMany({
     where: { id: { not: req.userId } },
-    select: { id: true, username: true },
+    select: { id: true, username: true, avatarUrl: true },
     orderBy: { username: "asc" },
   });
   res.json(users);
@@ -59,7 +61,9 @@ export const getMyRooms = async (req: AuthRequest, res: Response) => {
 };
 
 export const createRoom = async (req: AuthRequest, res: Response) => {
-  const name = String(req.body?.name ?? "").trim();
+  const { data, error } = validate(roomNameSchema, req.body);
+  if (!data) return res.status(400).json({ error });
+  const name = data.name;
   if (name.length < 2 || name.length > 30) {
     return res.status(400).json({ error: "Room name must be 2-30 characters" });
   }
@@ -173,4 +177,43 @@ export const searchRoom = async (req: AuthRequest, res: Response) => {
   const q = String(req.query.q ?? "").trim();
   if (q.length < 2) return res.json([]);
   res.json(await searchMessages(roomId, q));
+};
+
+export const requireMember = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    if (!(await isMember(req.userId!, Number(req.params.id)))) {
+      res.status(403).json({ error: "Not a member of this room" });
+      return;
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const uploadFile = async (req: AuthRequest, res: Response) => {
+  const roomId = Number(req.params.id);
+  const file = req.file;
+  if (!file) return res.status(400).json({ error: "No file uploaded" });
+
+  const caption = String(req.body?.text ?? "").trim().slice(0, 2000);
+
+  const message = await saveMessage({
+    text: caption,
+    userId: req.userId!,
+    roomId,
+    file: {
+      url: `/uploads/${file.filename}`,
+      name: file.originalname.slice(0, 200),
+      type: file.mimetype,
+      size: file.size,
+    },
+  });
+
+  (req.app.get("io") as Server).to(`room:${roomId}`).emit("receive_message", message);
+  res.status(201).json({ ok: true });
 };
