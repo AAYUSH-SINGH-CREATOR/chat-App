@@ -1,14 +1,32 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AuthForm from "./components/AuthForm";
 import MessageInput from "./components/MessageInput";
 import MessageList from "./components/MessageList";
-import { fetchCurrentUser, fetchRecentMessages } from "./lib/api";
+import Sidebar from "./components/Sidebar";
+import {
+  createRoom,
+  fetchCurrentUser,
+  fetchMyRooms,
+  fetchPublicRooms,
+  fetchRoomMessages,
+  fetchUsers,
+  joinRoom,
+  openDirectRoom,
+} from "./lib/api";
 import { connectSocket, disconnectSocket, socket } from "./lib/socket";
-import type { AuthResponse, Message, User } from "./types";
+import type {
+  AuthResponse,
+  DirectoryUser,
+  Message,
+  PublicRoom,
+  Room,
+  User,
+} from "./types";
 
 const TOKEN_STORAGE_KEY = "chatapp_token";
 
 type ConnectionState = "connecting" | "connected" | "disconnected";
+type TypingByRoom = Record<number, Record<number, string>>;
 
 function App() {
   const [token, setToken] = useState<string | null>(() =>
@@ -18,19 +36,40 @@ function App() {
   const [checkingSession, setCheckingSession] = useState<boolean>(() =>
     Boolean(localStorage.getItem(TOKEN_STORAGE_KEY))
   );
+
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
+  const [users, setUsers] = useState<DirectoryUser[]>([]);
+  const [activeRoomId, setActiveRoomId] = useState<number | null>(null);
+  const activeRoomIdRef = useRef<number | null>(null);
+
   const [messages, setMessages] = useState<Message[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const [onlineUserIds, setOnlineUserIds] = useState<Set<number>>(new Set());
+  const [typingByRoom, setTypingByRoom] = useState<TypingByRoom>({});
   const [connectionState, setConnectionState] =
     useState<ConnectionState>("disconnected");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    activeRoomIdRef.current = activeRoomId;
+  }, [activeRoomId]);
 
   const handleLogout = useCallback(() => {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     disconnectSocket();
     setToken(null);
     setUser(null);
+    setRooms([]);
+    setPublicRooms([]);
+    setUsers([]);
+    setActiveRoomId(null);
     setMessages([]);
     setHistoryError(null);
+    setOnlineUserIds(new Set());
+    setTypingByRoom({});
     setConnectionState("disconnected");
   }, []);
 
@@ -43,14 +82,9 @@ function App() {
 
   // Restore session from stored token on initial load
   useEffect(() => {
-    if (!token || user) {
-      setCheckingSession(false);
-      return;
-    }
+    if (!token || user) return;
 
     let cancelled = false;
-    setCheckingSession(true);
-
     fetchCurrentUser(token)
       .then(({ user: currentUser }) => {
         if (!cancelled) {
@@ -73,18 +107,176 @@ function App() {
     };
   }, [token, user, handleLogout]);
 
-  // Load message history and connect Socket.IO once authenticated
+  const refreshRooms = useCallback(async (authToken: string) => {
+    const myRooms = await fetchMyRooms(authToken);
+    setRooms(myRooms);
+    setActiveRoomId((prev) => {
+      if (prev !== null && myRooms.some((r) => r.id === prev)) {
+        return prev;
+      }
+      const general = myRooms.find((r) => !r.isDirect && r.name === "general");
+      return general?.id ?? myRooms[0]?.id ?? null;
+    });
+  }, []);
+
+  const refreshPublicRooms = useCallback(() => {
+    if (!token) return;
+    fetchPublicRooms(token)
+      .then(setPublicRooms)
+      .catch((err) => console.error("Failed to load public rooms:", err));
+  }, [token]);
+
+  // Load rooms, users, and connect Socket.IO once authenticated
   useEffect(() => {
     if (!token || !user) return;
 
     let cancelled = false;
-    setLoadingMessages(true);
-    setHistoryError(null);
 
-    fetchRecentMessages(token)
-      .then((data) => {
+    Promise.all([
+      fetchMyRooms(token),
+      fetchUsers(token),
+      fetchPublicRooms(token),
+    ])
+      .then(([myRooms, directoryUsers, pubRooms]) => {
+        if (cancelled) return;
+        setRooms(myRooms);
+        setUsers(directoryUsers);
+        setPublicRooms(pubRooms);
+        setActiveRoomId((prev) => {
+          if (prev !== null && myRooms.some((r) => r.id === prev)) {
+            return prev;
+          }
+          const general = myRooms.find(
+            (r) => !r.isDirect && r.name === "general"
+          );
+          return general?.id ?? myRooms[0]?.id ?? null;
+        });
+      })
+      .catch((err) => {
         if (!cancelled) {
-          setMessages(data);
+          setHistoryError(
+            err instanceof Error ? err.message : "Failed to load chat data"
+          );
+        }
+      });
+
+    const handleConnect = () => setConnectionState("connected");
+    const handleDisconnect = () => setConnectionState("disconnected");
+    const handleConnectError = (err: Error) => {
+      if (err.message === "Unauthorized") {
+        handleLogout();
+        return;
+      }
+      setConnectionState("disconnected");
+    };
+
+    const handleOnlineUsers = (ids: number[]) => {
+      setOnlineUserIds(new Set(ids));
+    };
+
+    const handlePresence = (data: { userId: number; online: boolean }) => {
+      setOnlineUserIds((prev) => {
+        const next = new Set(prev);
+        if (data.online) {
+          next.add(data.userId);
+        } else {
+          next.delete(data.userId);
+        }
+        return next;
+      });
+    };
+
+    const handleReceive = (msg: Message) => {
+      const currentRoomId = activeRoomIdRef.current;
+
+      if (msg.roomId === currentRoomId) {
+        setMessages((prev) =>
+          prev.some((existing) => existing.id === msg.id)
+            ? prev
+            : [...prev, msg]
+        );
+        if (msg.userId !== user.id && socket.connected) {
+          socket.emit("mark_read", { roomId: msg.roomId });
+        }
+      } else {
+        setRooms((prev) =>
+          prev.map((r) =>
+            r.id === msg.roomId ? { ...r, unread: r.unread + 1 } : r
+          )
+        );
+      }
+    };
+
+    const handleTyping = (data: {
+      roomId: number;
+      userId: number;
+      username: string;
+      isTyping: boolean;
+    }) => {
+      if (data.userId === user.id) return;
+      setTypingByRoom((prev) => {
+        const roomTypers = { ...(prev[data.roomId] ?? {}) };
+        if (data.isTyping) {
+          roomTypers[data.userId] = data.username;
+        } else {
+          delete roomTypers[data.userId];
+        }
+        return { ...prev, [data.roomId]: roomTypers };
+      });
+    };
+
+    const handleRoomAdded = () => {
+      refreshRooms(token).catch((err) =>
+        console.error("Failed to refresh rooms:", err)
+      );
+    };
+
+    socket.on("connect", handleConnect);
+    socket.on("disconnect", handleDisconnect);
+    socket.on("connect_error", handleConnectError);
+    socket.on("online_users", handleOnlineUsers);
+    socket.on("presence", handlePresence);
+    socket.on("receive_message", handleReceive);
+    socket.on("typing", handleTyping);
+    socket.on("room_added", handleRoomAdded);
+
+    connectSocket(token);
+
+    return () => {
+      cancelled = true;
+      socket.off("connect", handleConnect);
+      socket.off("disconnect", handleDisconnect);
+      socket.off("connect_error", handleConnectError);
+      socket.off("online_users", handleOnlineUsers);
+      socket.off("presence", handlePresence);
+      socket.off("receive_message", handleReceive);
+      socket.off("typing", handleTyping);
+      socket.off("room_added", handleRoomAdded);
+      disconnectSocket();
+    };
+  }, [token, user, handleLogout, refreshRooms]);
+
+  // Load messages and mark read whenever activeRoomId changes
+  useEffect(() => {
+    if (!token || !user || activeRoomId === null) return;
+
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        setLoadingMessages(true);
+        setHistoryError(null);
+      }
+    });
+
+    fetchRoomMessages(token, activeRoomId)
+      .then((data) => {
+        if (cancelled) return;
+        setMessages(data);
+        setRooms((prev) =>
+          prev.map((r) => (r.id === activeRoomId ? { ...r, unread: 0 } : r))
+        );
+        if (socket.connected) {
+          socket.emit("mark_read", { roomId: activeRoomId });
         }
       })
       .catch((err) => {
@@ -100,42 +292,60 @@ function App() {
         }
       });
 
-    const handleConnect = () => setConnectionState("connected");
-    const handleDisconnect = () => setConnectionState("disconnected");
-    const handleConnectError = (err: Error) => {
-      if (err.message === "Unauthorized") {
-        handleLogout();
-        return;
-      }
-      setConnectionState("disconnected");
-    };
-    const handleReceive = (msg: Message) => {
-      setMessages((prev) =>
-        prev.some((existing) => existing.id === msg.id) ? prev : [...prev, msg]
-      );
-    };
-
-    socket.on("connect", handleConnect);
-    socket.on("disconnect", handleDisconnect);
-    socket.on("connect_error", handleConnectError);
-    socket.on("receive_message", handleReceive);
-
-    setConnectionState("connecting");
-    connectSocket(token);
-
     return () => {
       cancelled = true;
-      socket.off("connect", handleConnect);
-      socket.off("disconnect", handleDisconnect);
-      socket.off("connect_error", handleConnectError);
-      socket.off("receive_message", handleReceive);
-      disconnectSocket();
     };
-  }, [token, user, handleLogout]);
+  }, [token, user, activeRoomId]);
 
-  const handleSendMessage = (text: string) => {
-    socket.emit("send_message", { text });
-  };
+  const handleCreateRoom = useCallback(
+    async (name: string) => {
+      if (!token) return;
+      const room = await createRoom(token, name);
+      setRooms((prev) => [...prev, room]);
+      setActiveRoomId(room.id);
+      setSidebarOpen(false);
+    },
+    [token]
+  );
+
+  const handleJoinRoom = useCallback(
+    async (roomId: number) => {
+      if (!token) return;
+      const room = await joinRoom(token, roomId);
+      setRooms((prev) =>
+        prev.some((r) => r.id === room.id) ? prev : [...prev, room]
+      );
+      setPublicRooms((prev) => prev.filter((r) => r.id !== roomId));
+      setActiveRoomId(room.id);
+      setSidebarOpen(false);
+    },
+    [token]
+  );
+
+  const handleOpenDirect = useCallback(
+    async (userId: number) => {
+      if (!token) return;
+      const room = await openDirectRoom(token, userId);
+      setRooms((prev) =>
+        prev.some((r) => r.id === room.id) ? prev : [...prev, room]
+      );
+      setActiveRoomId(room.id);
+      setSidebarOpen(false);
+    },
+    [token]
+  );
+
+  const handleSendMessage = useCallback((text: string) => {
+    const roomId = activeRoomIdRef.current;
+    if (!roomId) return;
+    socket.emit("send_message", { roomId, text });
+  }, []);
+
+  const handleTypingChange = useCallback((isTyping: boolean) => {
+    const roomId = activeRoomIdRef.current;
+    if (!roomId || !socket.connected) return;
+    socket.emit("typing", { roomId, isTyping });
+  }, []);
 
   if (checkingSession) {
     return (
@@ -152,45 +362,77 @@ function App() {
     return <AuthForm onSuccess={handleAuthSuccess} />;
   }
 
-  const statusMeta = {
-    connected: { label: "Live", dot: "bg-emerald-400" },
-    connecting: { label: "Connecting", dot: "bg-amber-400 animate-pulse" },
-    disconnected: { label: "Offline", dot: "bg-rose-400" },
-  }[connectionState];
+  const activeRoom = rooms.find((r) => r.id === activeRoomId) ?? null;
+  const activeTypers =
+    activeRoomId !== null
+      ? Object.values(typingByRoom[activeRoomId] ?? {})
+      : [];
+  const activeDmOnline =
+    activeRoom?.isDirect &&
+    activeRoom.otherUserId !== null &&
+    onlineUserIds.has(activeRoom.otherUserId);
 
   return (
-    <div className="h-dvh bg-slate-950 text-slate-100 flex flex-col items-center sm:p-4">
-      <div className="w-full max-w-3xl h-full flex flex-col bg-slate-900/95 sm:rounded-2xl sm:border sm:border-slate-800 shadow-2xl overflow-hidden">
-        <header className="flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="h-9 w-9 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center font-bold text-white shadow-md shadow-indigo-500/20"
-              aria-hidden="true"
-            >
-              C
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-base font-semibold tracking-tight truncate">
-                Global Chat
-              </h1>
-              <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                <span className={`h-2 w-2 rounded-full ${statusMeta.dot}`} />
-                <span>{statusMeta.label}</span>
-              </div>
-            </div>
-          </div>
+    <div className="h-dvh bg-slate-950 text-slate-100 flex overflow-hidden">
+      <Sidebar
+        currentUser={user}
+        rooms={rooms}
+        publicRooms={publicRooms}
+        users={users}
+        activeRoomId={activeRoomId}
+        onlineUserIds={onlineUserIds}
+        connectionState={connectionState}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        onSelectRoom={setActiveRoomId}
+        onCreateRoom={handleCreateRoom}
+        onJoinRoom={handleJoinRoom}
+        onOpenDirect={handleOpenDirect}
+        onRefreshPublicRooms={refreshPublicRooms}
+        onLogout={handleLogout}
+      />
 
-          <div className="flex items-center gap-2.5">
-            <span className="hidden sm:inline-flex items-center rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-medium text-slate-200">
-              @{user.username}
-            </span>
+      <main className="flex-1 flex flex-col min-w-0 bg-slate-950">
+        <header className="flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/70 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={handleLogout}
-              className="min-h-10 rounded-xl border border-slate-700 bg-slate-800/70 px-3.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800 hover:border-slate-600 cursor-pointer"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open channels and messages"
+              className="md:hidden rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"
             >
-              Sign out
+              ☰
             </button>
+
+            {activeRoom ? (
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  {activeRoom.isDirect ? (
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                        activeDmOnline ? "bg-emerald-400" : "bg-slate-600"
+                      }`}
+                    />
+                  ) : (
+                    <span className="text-indigo-400 font-semibold">#</span>
+                  )}
+                  <h1 className="text-base font-semibold tracking-tight truncate">
+                    {activeRoom.name}
+                  </h1>
+                </div>
+                <p className="text-xs text-slate-400">
+                  {activeRoom.isDirect
+                    ? activeDmOnline
+                      ? "Online"
+                      : "Offline"
+                    : "Channel"}
+                </p>
+              </div>
+            ) : (
+              <h1 className="text-base font-semibold tracking-tight">
+                ChatApp
+              </h1>
+            )}
           </div>
         </header>
 
@@ -204,16 +446,27 @@ function App() {
         )}
 
         <MessageList
+          room={activeRoom}
           messages={messages}
           currentUserId={user.id}
           loading={loadingMessages}
+          typingUsernames={activeTypers}
         />
 
         <MessageInput
+          key={activeRoomId ?? "no-room"}
+          roomName={
+            activeRoom
+              ? activeRoom.isDirect
+                ? `@${activeRoom.name}`
+                : `#${activeRoom.name}`
+              : undefined
+          }
           onSend={handleSendMessage}
-          disabled={connectionState !== "connected"}
+          onTypingChange={handleTypingChange}
+          disabled={connectionState !== "connected" || activeRoomId === null}
         />
-      </div>
+      </main>
     </div>
   );
 }
