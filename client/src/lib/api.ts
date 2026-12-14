@@ -2,13 +2,29 @@ import type {
   AuthResponse,
   DirectoryUser,
   Message,
+  MessagesPage,
   PublicRoom,
   Room,
   User,
 } from "../types";
 
+const RENDER_URL = "https://chat-app-wf8b.onrender.com";
+const LOCAL_URL = "http://localhost:3000";
+
+const isLocalhost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1");
+
 export const API_URL =
-  import.meta.env.VITE_API_URL?.replace(/\/$/, "") || "http://localhost:3000";
+  import.meta.env.VITE_API_URL?.replace(/\/$/, "") ||
+  (isLocalhost ? LOCAL_URL : RENDER_URL);
+
+export function resolveAssetUrl(path?: string | null): string | null {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
 
 async function request<T>(
   path: string,
@@ -16,7 +32,8 @@ async function request<T>(
   token?: string
 ): Promise<T> {
   const headers = new Headers(options.headers);
-  if (options.body && !headers.has("Content-Type")) {
+  const isFormData = options.body instanceof FormData;
+  if (options.body && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   if (token) {
@@ -69,6 +86,22 @@ export function fetchCurrentUser(token: string): Promise<{ user: User }> {
   return request<{ user: User }>("/api/auth/me", { method: "GET" }, token);
 }
 
+export function uploadAvatar(
+  token: string,
+  file: File
+): Promise<{ user: User }> {
+  const formData = new FormData();
+  formData.append("avatar", file);
+  return request<{ user: User }>(
+    "/api/auth/avatar",
+    {
+      method: "POST",
+      body: formData,
+    },
+    token
+  );
+}
+
 export function fetchUsers(token: string): Promise<DirectoryUser[]> {
   return request<DirectoryUser[]>("/api/users", { method: "GET" }, token);
 }
@@ -109,11 +142,46 @@ export function openDirectRoom(token: string, userId: number): Promise<Room> {
 
 export function fetchRoomMessages(
   token: string,
-  roomId: number
+  roomId: number,
+  before?: number
+): Promise<MessagesPage> {
+  const query = before ? `?before=${before}` : "";
+  return request<MessagesPage>(
+    `/api/rooms/${roomId}/messages${query}`,
+    { method: "GET" },
+    token
+  );
+}
+
+export function searchRoomMessages(
+  token: string,
+  roomId: number,
+  q: string
 ): Promise<Message[]> {
   return request<Message[]>(
-    `/api/rooms/${roomId}/messages`,
+    `/api/rooms/${roomId}/search?q=${encodeURIComponent(q)}`,
     { method: "GET" },
+    token
+  );
+}
+
+export function uploadRoomFile(
+  token: string,
+  roomId: number,
+  file: File,
+  text?: string
+): Promise<{ ok: boolean }> {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (text?.trim()) {
+    formData.append("text", text.trim());
+  }
+  return request<{ ok: boolean }>(
+    `/api/rooms/${roomId}/upload`,
+    {
+      method: "POST",
+      body: formData,
+    },
     token
   );
 }

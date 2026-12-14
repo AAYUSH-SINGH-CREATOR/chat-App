@@ -1,17 +1,28 @@
+export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🎉"] as const;
+export type ReactionEmoji = (typeof REACTIONS)[number];
+
 export interface User {
   id: number;
   username: string;
   email: string;
+  avatarUrl: string | null;
 }
 
 export interface DirectoryUser {
   id: number;
   username: string;
+  avatarUrl: string | null;
 }
 
 export interface MessageUser {
   id: number;
   username: string;
+  avatarUrl: string | null;
+}
+
+export interface MessageReaction {
+  emoji: string;
+  userId: number;
 }
 
 export interface Message {
@@ -20,7 +31,19 @@ export interface Message {
   userId: number;
   roomId: number;
   createdAt: string;
+  editedAt: string | null;
+  deletedAt: string | null;
+  fileUrl: string | null;
+  fileName: string | null;
+  fileType: string | null;
+  fileSize: number | null;
   user: MessageUser;
+  reactions: MessageReaction[];
+}
+
+export interface MessagesPage {
+  messages: Message[];
+  hasMore: boolean;
 }
 
 export interface Room {
