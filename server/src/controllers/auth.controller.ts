@@ -34,7 +34,14 @@ export const register = async (req: Request, res: Response) => {
       data: { username: cleanName, email: cleanEmail, passwordHash },
       select: publicUser,
     });
-
+      const general = await prisma.room.upsert({
+  where: { name: "general" },
+  update: {},
+  create: { name: "general" },
+});
+await prisma.roomMember.create({
+  data: { userId: user.id, roomId: general.id },
+});
     res.status(201).json({ user, token: signToken(user.id) });
   } catch (err) {
     console.error(err);
