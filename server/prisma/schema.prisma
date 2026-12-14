@@ -22,7 +22,11 @@ model Message {
   roomId    Int
   user      User      @relation(fields: [userId], references: [id])
   room      Room      @relation(fields: [roomId], references: [id])
-
+  fileUrl   String?
+  fileName  String?
+  fileType  String?
+  fileSize  Int?
+  reactions Reaction[]
   @@index([roomId, id])
 }
 
@@ -34,6 +38,8 @@ model User {
   createdAt    DateTime     @default(now())
   messages     Message[]
   memberships  RoomMember[]
+  avatarUrl String?
+  reactions Reaction[]
 }
 model Room {
   id        Int          @id @default(autoincrement())
@@ -54,4 +60,16 @@ model RoomMember {
   room       Room     @relation(fields: [roomId], references: [id])
 
   @@unique([userId, roomId])
+}
+
+model Reaction {
+  id        Int      @id @default(autoincrement())
+  emoji     String
+  userId    Int
+  messageId Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, messageId, emoji])
 }
