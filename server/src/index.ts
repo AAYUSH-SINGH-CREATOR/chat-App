@@ -9,7 +9,7 @@ const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: CLIENT_URL },
 });
-
+app.set("io", io);
 registerChatHandlers(io);
 
 server.listen(PORT, () => {

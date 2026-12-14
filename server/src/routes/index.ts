@@ -1,15 +1,38 @@
-import { Router } from "express";
-import { getMessages } from "../controllers/message.controller";
+import { Router, Response, RequestHandler } from "express";
 import { register, login, me } from "../controllers/auth.controller";
-import { requireAuth } from "../middleware/auth.middleware";
+import {
+  listUsers,
+  getMyRooms,
+  createRoom,
+  getPublicRooms,
+  joinRoom,
+  openDirect,
+  getRoomMessages,
+} from "../controllers/room.controller";
+import { requireAuth, AuthRequest } from "../middleware/auth.middleware";
 
 const router = Router();
 
-router.get("/", (_req, res) => { res.send("<h1>Hello, welcome to home</h1>"); });
-router.get("/api/messages",requireAuth, getMessages);
+const safe =
+  (fn: (req: AuthRequest, res: Response) => Promise<unknown>): RequestHandler =>
+  (req, res, next) => {
+    fn(req as AuthRequest, res).catch(next);
+  };
+
+router.get("/", (_req, res) => {
+  res.send("<h1>Hello, welcome to home</h1>");
+});
+
 router.post("/api/auth/register", register);
 router.post("/api/auth/login", login);
 router.get("/api/auth/me", requireAuth, me);
-
+router.use(["/api/rooms", "/api/users"], requireAuth);
+router.get("/api/users", safe(listUsers));
+router.get("/api/rooms", safe(getMyRooms));
+router.post("/api/rooms", safe(createRoom));
+router.get("/api/rooms/public", safe(getPublicRooms)); 
+router.post("/api/rooms/direct", safe(openDirect));
+router.post("/api/rooms/:id/join", safe(joinRoom));
+router.get("/api/rooms/:id/messages", safe(getRoomMessages));
 
 export default router;
