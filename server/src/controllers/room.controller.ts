@@ -2,7 +2,7 @@ import { Response } from "express";
 import { Server } from "socket.io";
 import { prisma } from "../config/prisma";
 import { AuthRequest } from "../middleware/auth.middleware";
-import { getRecentMessages, isMember } from "../services/message.service";
+import { getMessages, isMember, searchMessages } from "../services/message.service";
 
 const joinSockets = (req: AuthRequest, roomId: number, userId: number) => {
   const io = req.app.get("io") as Server;
@@ -161,5 +161,16 @@ export const getRoomMessages = async (req: AuthRequest, res: Response) => {
   if (!(await isMember(req.userId!, roomId))) {
     return res.status(403).json({ error: "Not a member of this room" });
   }
-  res.json(await getRecentMessages(roomId));
+  const before = Number(req.query.before) || undefined;
+  res.json(await getMessages(roomId, { before }));
+};
+
+export const searchRoom = async (req: AuthRequest, res: Response) => {
+  const roomId = Number(req.params.id);
+  if (!(await isMember(req.userId!, roomId))) {
+    return res.status(403).json({ error: "Not a member of this room" });
+  }
+  const q = String(req.query.q ?? "").trim();
+  if (q.length < 2) return res.json([]);
+  res.json(await searchMessages(roomId, q));
 };
