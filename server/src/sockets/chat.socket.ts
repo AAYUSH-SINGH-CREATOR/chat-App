@@ -6,7 +6,15 @@ import {
   isMember,
   markRead,
   saveMessage,
-} from "../services/message.service";import { verifyToken } from "../utils/jwt";
+  toggleReaction,
+} from "../services/message.service";
+import { verifyToken } from "../utils/jwt";
+import {
+  deleteMessageSchema,
+  editMessageSchema,
+  reactionSchema,
+  sendMessageSchema,
+} from "../validation";
 
 const online = new Map<number, Set<string>>();
 
@@ -31,30 +39,6 @@ export const registerChatHandlers = (io: Server) => {
       id: number;
       username: string;
     };
-    socket.on("edit_message", async (data: { messageId: number; text: string }) => {
-  const text = data?.text?.trim();
-  const id = Number(data?.messageId);
-  if (!text || !id || text.length > 2000) return;
-
-  try {
-    const updated = await editMessage(id, userId, text);
-    if (updated) io.to(`room:${updated.roomId}`).emit("message_updated", updated);
-  } catch (err) {
-    console.error("Failed to edit message:", err);
-  }
-});
-
-socket.on("delete_message", async (data: { messageId: number }) => {
-  const id = Number(data?.messageId);
-  if (!id) return;
-
-  try {
-    const updated = await deleteMessage(id, userId);
-    if (updated) io.to(`room:${updated.roomId}`).emit("message_updated", updated);
-  } catch (err) {
-    console.error("Failed to delete message:", err);
-  }
-});
 
     const sockets = online.get(userId) ?? new Set<string>();
     sockets.add(socket.id);
@@ -62,11 +46,10 @@ socket.on("delete_message", async (data: { messageId: number }) => {
     if (sockets.size === 1) io.emit("presence", { userId, online: true });
     socket.emit("online_users", [...online.keys()]);
 
-    socket.on("send_message", async (data: { roomId: number; text: string }) => {
-      const text = data?.text?.trim();
-      const roomId = Number(data?.roomId);
-      if (!text || !roomId) return;
-      if (text.length > 2000) return;
+    socket.on("send_message", async (data: unknown) => {
+      const parsed = sendMessageSchema.safeParse(data);
+      if (!parsed.success) return;
+      const { roomId, text } = parsed.data;
 
       try {
         if (!(await isMember(userId, roomId))) return;
@@ -77,10 +60,50 @@ socket.on("delete_message", async (data: { messageId: number }) => {
       }
     });
 
+    socket.on("edit_message", async (data: unknown) => {
+      const parsed = editMessageSchema.safeParse(data);
+      if (!parsed.success) return;
+
+      try {
+        const updated = await editMessage(parsed.data.messageId, userId, parsed.data.text);
+        if (updated) io.to(`room:${updated.roomId}`).emit("message_updated", updated);
+      } catch (err) {
+        console.error("Failed to edit message:", err);
+      }
+    });
+
+    socket.on("delete_message", async (data: unknown) => {
+      const parsed = deleteMessageSchema.safeParse(data);
+      if (!parsed.success) return;
+
+      try {
+        const updated = await deleteMessage(parsed.data.messageId, userId);
+        if (updated) io.to(`room:${updated.roomId}`).emit("message_updated", updated);
+      } catch (err) {
+        console.error("Failed to delete message:", err);
+      }
+    });
+
+    socket.on("toggle_reaction", async (data: unknown) => {
+      const parsed = reactionSchema.safeParse(data);
+      if (!parsed.success) return;
+
+      try {
+        const updated = await toggleReaction(
+          parsed.data.messageId,
+          userId,
+          parsed.data.emoji
+        );
+        if (updated) io.to(`room:${updated.roomId}`).emit("message_updated", updated);
+      } catch (err) {
+        console.error("Failed to toggle reaction:", err);
+      }
+    });
+
     socket.on("typing", (data: { roomId: number; isTyping: boolean }) => {
       const roomId = Number(data?.roomId);
       const room = `room:${roomId}`;
-      if (!socket.rooms.has(room)) return; 
+      if (!socket.rooms.has(room)) return;
       socket.to(room).emit("typing", {
         roomId,
         userId,
