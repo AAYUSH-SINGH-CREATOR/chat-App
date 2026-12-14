@@ -1,7 +1,12 @@
 import { Server } from "socket.io";
 import { prisma } from "../config/prisma";
-import { isMember, markRead, saveMessage } from "../services/message.service";
-import { verifyToken } from "../utils/jwt";
+import {
+  deleteMessage,
+  editMessage,
+  isMember,
+  markRead,
+  saveMessage,
+} from "../services/message.service";import { verifyToken } from "../utils/jwt";
 
 const online = new Map<number, Set<string>>();
 
@@ -26,6 +31,30 @@ export const registerChatHandlers = (io: Server) => {
       id: number;
       username: string;
     };
+    socket.on("edit_message", async (data: { messageId: number; text: string }) => {
+  const text = data?.text?.trim();
+  const id = Number(data?.messageId);
+  if (!text || !id || text.length > 2000) return;
+
+  try {
+    const updated = await editMessage(id, userId, text);
+    if (updated) io.to(`room:${updated.roomId}`).emit("message_updated", updated);
+  } catch (err) {
+    console.error("Failed to edit message:", err);
+  }
+});
+
+socket.on("delete_message", async (data: { messageId: number }) => {
+  const id = Number(data?.messageId);
+  if (!id) return;
+
+  try {
+    const updated = await deleteMessage(id, userId);
+    if (updated) io.to(`room:${updated.roomId}`).emit("message_updated", updated);
+  } catch (err) {
+    console.error("Failed to delete message:", err);
+  }
+});
 
     const sockets = online.get(userId) ?? new Set<string>();
     sockets.add(socket.id);
@@ -37,6 +66,7 @@ export const registerChatHandlers = (io: Server) => {
       const text = data?.text?.trim();
       const roomId = Number(data?.roomId);
       if (!text || !roomId) return;
+      if (text.length > 2000) return;
 
       try {
         if (!(await isMember(userId, roomId))) return;
