@@ -8,7 +8,7 @@ import type {
   User,
 } from "../types";
 
-const RENDER_URL = "https://chat-app-wf8b.onrender.com";
+const PROD_URL = "https://chatappseven.duckdns.org";
 const LOCAL_URL = "http://localhost:3000";
 
 const isLocalhost =
@@ -18,7 +18,7 @@ const isLocalhost =
 
 export const API_URL =
   import.meta.env.VITE_API_URL?.replace(/\/$/, "") ||
-  (isLocalhost ? LOCAL_URL : RENDER_URL);
+  (isLocalhost ? LOCAL_URL : PROD_URL);
 
 export function resolveAssetUrl(path?: string | null): string | null {
   if (!path) return null;

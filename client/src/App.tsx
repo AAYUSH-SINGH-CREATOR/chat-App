@@ -12,6 +12,7 @@ import {
   fetchUsers,
   joinRoom,
   openDirectRoom,
+  resolveAssetUrl,
   searchRoomMessages,
   uploadAvatar,
   uploadRoomFile,
@@ -361,9 +362,7 @@ function App() {
       const results = await searchRoomMessages(token, activeRoomId, trimmed);
       setSearchResults(results);
     } catch (err) {
-      setHistoryError(
-        err instanceof Error ? err.message : "Search failed"
-      );
+      setHistoryError(err instanceof Error ? err.message : "Search failed");
     } finally {
       setSearching(false);
     }
@@ -453,10 +452,10 @@ function App() {
 
   if (checkingSession) {
     return (
-      <div className="min-h-dvh bg-slate-950 text-slate-300 flex items-center justify-center">
+      <div className="min-h-dvh bg-[#111b21] text-[#8696a0] flex items-center justify-center">
         <div className="flex items-center gap-3 text-sm">
-          <span className="h-2.5 w-2.5 rounded-full bg-indigo-500 animate-ping" />
-          Restoring your session...
+          <span className="h-2.5 w-2.5 rounded-full bg-[#00a884] animate-ping" />
+          Connecting to WhatsApp...
         </div>
       </div>
     );
@@ -475,9 +474,14 @@ function App() {
     activeRoom?.isDirect &&
     activeRoom.otherUserId !== null &&
     onlineUserIds.has(activeRoom.otherUserId);
+  const activeDmUser =
+    activeRoom?.isDirect && activeRoom.otherUserId !== null
+      ? users.find((u) => u.id === activeRoom.otherUserId)
+      : undefined;
+  const activeDmAvatar = resolveAssetUrl(activeDmUser?.avatarUrl);
 
   return (
-    <div className="h-dvh bg-slate-950 text-slate-100 flex overflow-hidden">
+    <div className="h-dvh bg-[#111b21] text-[#e9edef] flex overflow-hidden">
       <Sidebar
         currentUser={user}
         rooms={rooms}
@@ -497,45 +501,63 @@ function App() {
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 flex flex-col min-w-0 bg-slate-950">
-        <header className="flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/70 px-4 py-3 sm:px-6">
+      <main className="flex-1 flex flex-col min-w-0 bg-[#0b141a]">
+        <header className="flex items-center justify-between gap-3 border-b border-[#222e35] bg-[#202c33] px-4 py-2.5 sm:px-5">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              aria-label="Open channels and messages"
-              className="md:hidden rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-sm text-slate-200 hover:bg-slate-800 cursor-pointer"
+              aria-label="Open chats and channels"
+              className="md:hidden rounded-full h-9 w-9 flex items-center justify-center text-[#aebac1] hover:bg-[#2a3942] cursor-pointer"
             >
               ☰
             </button>
 
             {activeRoom ? (
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative h-10 w-10 shrink-0 rounded-full bg-[#2a3942] flex items-center justify-center text-sm font-semibold text-[#00a884] overflow-hidden">
                   {activeRoom.isDirect ? (
-                    <span
-                      className={`h-2.5 w-2.5 rounded-full shrink-0 ${
-                        activeDmOnline ? "bg-emerald-400" : "bg-slate-600"
-                      }`}
-                    />
+                    activeDmAvatar ? (
+                      <img
+                        src={activeDmAvatar}
+                        alt={activeRoom.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-[#e9edef]">
+                        {activeRoom.name.charAt(0).toUpperCase()}
+                      </span>
+                    )
                   ) : (
-                    <span className="text-indigo-400 font-semibold">#</span>
+                    "#"
                   )}
-                  <h1 className="text-base font-semibold tracking-tight truncate">
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-[15px] font-medium text-[#e9edef] truncate">
                     {activeRoom.name}
                   </h1>
+                  <p className="text-xs text-[#8696a0] truncate">
+                    {activeTypers.length > 0 ? (
+                      <span className="text-[#00a884]">
+                        {activeTypers.length === 1
+                          ? `${activeTypers[0]} is typing...`
+                          : "typing..."}
+                      </span>
+                    ) : activeRoom.isDirect ? (
+                      activeDmOnline ? (
+                        "online"
+                      ) : (
+                        "offline"
+                      )
+                    ) : (
+                      "channel"
+                    )}
+                  </p>
                 </div>
-                <p className="text-xs text-slate-400">
-                  {activeRoom.isDirect
-                    ? activeDmOnline
-                      ? "Online"
-                      : "Offline"
-                    : "Channel"}
-                </p>
               </div>
             ) : (
-              <h1 className="text-base font-semibold tracking-tight">
-                ChatApp
+              <h1 className="text-[15px] font-medium text-[#e9edef]">
+                WhatsApp Chat
               </h1>
             )}
           </div>
@@ -548,11 +570,11 @@ function App() {
                 setSearchResults(null);
                 setSearchQuery("");
               }}
-              aria-label="Search messages in room"
-              className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+              aria-label="Search messages in chat"
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
                 searchOpen
-                  ? "border-indigo-500 bg-indigo-600/20 text-indigo-200"
-                  : "border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-800"
+                  ? "bg-[#00a884]/20 text-[#00a884]"
+                  : "text-[#aebac1] hover:bg-[#2a3942]"
               }`}
             >
               🔍 Search
@@ -561,7 +583,7 @@ function App() {
         </header>
 
         {searchOpen && activeRoom && (
-          <div className="border-b border-slate-800 bg-slate-900/50 px-4 py-3 sm:px-6 space-y-2.5">
+          <div className="border-b border-[#222e35] bg-[#202c33] px-4 py-2.5 sm:px-5 space-y-2.5">
             <form onSubmit={handleSearchSubmit} className="flex gap-2">
               <label htmlFor="room-search-input" className="sr-only">
                 Search messages
@@ -572,12 +594,12 @@ function App() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={`Search in ${activeRoom.isDirect ? activeRoom.name : `#${activeRoom.name}`}...`}
-                className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                className="flex-1 rounded-lg bg-[#111b21] border border-[#2a3942] px-3 py-1.5 text-sm text-[#e9edef] placeholder:text-[#8696a0] focus:border-[#00a884] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={searching}
-                className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+                className="rounded-lg bg-[#00a884] px-3.5 py-1.5 text-xs font-semibold text-[#111b21] hover:bg-[#06cf9c] disabled:opacity-50 cursor-pointer"
               >
                 {searching ? "..." : "Find"}
               </button>
@@ -586,24 +608,22 @@ function App() {
             {searchResults !== null && (
               <div className="max-h-44 overflow-y-auto space-y-1.5 text-xs">
                 {searchResults.length === 0 ? (
-                  <p className="text-slate-400">
+                  <p className="text-[#8696a0]">
                     No matching messages found (enter at least 2 characters).
                   </p>
                 ) : (
                   searchResults.map((m) => (
                     <div
                       key={m.id}
-                      className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2"
+                      className="rounded-lg border border-[#2a3942] bg-[#111b21] px-3 py-2"
                     >
-                      <div className="flex items-center justify-between text-[11px] text-slate-400 mb-0.5">
-                        <span className="font-semibold text-indigo-300">
+                      <div className="flex items-center justify-between text-[11px] text-[#8696a0] mb-0.5">
+                        <span className="font-semibold text-[#00a884]">
                           {m.user.username}
                         </span>
-                        <span>
-                          {new Date(m.createdAt).toLocaleString()}
-                        </span>
+                        <span>{new Date(m.createdAt).toLocaleString()}</span>
                       </div>
-                      <p className="text-slate-200 break-words">{m.text}</p>
+                      <p className="text-[#e9edef] break-words">{m.text}</p>
                     </div>
                   ))
                 )}
@@ -615,7 +635,7 @@ function App() {
         {historyError && (
           <div
             role="alert"
-            className="mx-4 mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200"
+            className="mx-4 mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200"
           >
             {historyError}
           </div>
@@ -640,7 +660,7 @@ function App() {
           roomName={
             activeRoom
               ? activeRoom.isDirect
-                ? `@${activeRoom.name}`
+                ? activeRoom.name
                 : `#${activeRoom.name}`
               : undefined
           }

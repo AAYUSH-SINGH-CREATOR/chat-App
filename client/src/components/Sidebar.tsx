@@ -39,6 +39,7 @@ export default function Sidebar({
   onUploadAvatar,
   onLogout,
 }: SidebarProps) {
+  const [filterText, setFilterText] = useState("");
   const [showNewRoom, setShowNewRoom] = useState(false);
   const [newRoomName, setNewRoomName] = useState("");
   const [roomError, setRoomError] = useState<string | null>(null);
@@ -52,8 +53,16 @@ export default function Sidebar({
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
-  const channels = rooms.filter((r) => !r.isDirect);
-  const directs = rooms.filter((r) => r.isDirect);
+  const q = filterText.trim().toLowerCase();
+  const filteredRooms = q
+    ? rooms.filter((r) => r.name.toLowerCase().includes(q))
+    : rooms;
+  const channels = filteredRooms.filter((r) => !r.isDirect);
+  const directs = filteredRooms.filter((r) => r.isDirect);
+
+  const userAvatarMap = new Map<number, string | null>(
+    users.map((u) => [u.id, u.avatarUrl])
+  );
 
   const handleCreateSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -119,7 +128,7 @@ export default function Sidebar({
   };
 
   const statusMeta = {
-    connected: { label: "Live", dot: "bg-emerald-400" },
+    connected: { label: "Connected", dot: "bg-[#00a884]" },
     connecting: { label: "Connecting", dot: "bg-amber-400 animate-pulse" },
     disconnected: { label: "Offline", dot: "bg-rose-400" },
   }[connectionState];
@@ -137,48 +146,264 @@ export default function Sidebar({
       )}
 
       <aside
-        aria-label="Rooms and direct messages"
-        className={`fixed inset-y-0 left-0 z-40 w-72 shrink-0 flex flex-col border-r border-slate-800 bg-slate-900 transition-transform duration-200 md:static md:translate-x-0 ${
+        aria-label="Chats and channels"
+        className={`fixed inset-y-0 left-0 z-40 w-80 max-w-[85vw] shrink-0 flex flex-col border-r border-[#222e35] bg-[#111b21] transition-transform duration-200 md:static md:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <div
-              className="h-8 w-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center font-bold text-white text-sm shadow-md shadow-indigo-500/20"
-              aria-hidden="true"
+        {/* WhatsApp-style top user bar */}
+        <div className="flex items-center justify-between bg-[#202c33] px-4 py-2.5 border-b border-[#222e35]">
+          <div className="flex items-center gap-3 min-w-0">
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handleAvatarChange}
+            />
+            <button
+              type="button"
+              disabled={uploadingAvatar}
+              onClick={() => avatarInputRef.current?.click()}
+              title="Change profile photo (max 2 MB)"
+              aria-label="Change profile photo"
+              className="relative h-10 w-10 shrink-0 rounded-full bg-[#2a3942] flex items-center justify-center text-sm font-semibold text-[#e9edef] overflow-hidden hover:ring-2 hover:ring-[#00a884] transition cursor-pointer disabled:opacity-50"
             >
-              C
-            </div>
-            <div>
-              <span className="font-semibold text-sm tracking-tight text-slate-100 block">
-                ChatApp
-              </span>
-              <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
+              {myAvatar ? (
+                <img
+                  src={myAvatar}
+                  alt={currentUser.username}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                currentUser.username.charAt(0).toUpperCase()
+              )}
+            </button>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-[#e9edef] truncate">
+                {currentUser.username}
+              </p>
+              <span className="flex items-center gap-1.5 text-[11px] text-[#8696a0]">
                 <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`} />
-                {statusMeta.label}
+                {uploadingAvatar ? "Updating photo..." : statusMeta.label}
               </span>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close sidebar"
-            className="md:hidden rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 cursor-pointer"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setShowPeople((prev) => !prev)}
+              aria-label="New chat"
+              title="New direct chat"
+              className={`h-9 w-9 rounded-full flex items-center justify-center text-base transition cursor-pointer ${
+                showPeople
+                  ? "bg-[#00a884]/20 text-[#00a884]"
+                  : "text-[#aebac1] hover:bg-[#2a3942]"
+              }`}
+            >
+              💬
+            </button>
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Sign out"
+              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#aebac1] hover:bg-[#2a3942] hover:text-[#e9edef] cursor-pointer"
+            >
+              Sign out
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close sidebar"
+              className="md:hidden rounded-full h-8 w-8 flex items-center justify-center text-[#aebac1] hover:bg-[#2a3942] cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+        {avatarError && (
+          <p role="alert" className="px-4 py-1.5 text-xs text-rose-300 bg-[#202c33]">
+            {avatarError}
+          </p>
+        )}
+
+        {/* WhatsApp-style chat filter bar */}
+        <div className="px-3 py-2 border-b border-[#222e35]">
+          <label htmlFor="sidebar-chat-filter" className="sr-only">
+            Search or start new chat
+          </label>
+          <input
+            id="sidebar-chat-filter"
+            type="search"
+            value={filterText}
+            onChange={(e) => setFilterText(e.target.value)}
+            placeholder="Search chats or channels"
+            className="w-full rounded-lg bg-[#202c33] px-3.5 py-1.5 text-sm text-[#e9edef] placeholder:text-[#8696a0] focus:outline-none focus:ring-1 focus:ring-[#00a884]"
+          />
+        </div>
+
+        <div className="flex-1 overflow-y-auto py-2 space-y-4">
+          {showPeople && (
+            <div className="mx-3 rounded-xl border border-[#2a3942] bg-[#202c33] p-2.5">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#00a884]">
+                  New Direct Chat
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowPeople(false)}
+                  className="text-xs text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              {users.length === 0 ? (
+                <p className="text-xs text-[#8696a0]">No other users yet.</p>
+              ) : (
+                <ul className="space-y-1 max-h-48 overflow-y-auto">
+                  {users.map((u) => {
+                    const isOnline = onlineUserIds.has(u.id);
+                    const uAvatar = resolveAssetUrl(u.avatarUrl);
+                    return (
+                      <li key={u.id}>
+                        <button
+                          type="button"
+                          disabled={busyId === u.id}
+                          onClick={() => handleStartDm(u.id)}
+                          className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-[#e9edef] hover:bg-[#2a3942] cursor-pointer disabled:opacity-50"
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <span className="relative shrink-0">
+                              {uAvatar ? (
+                                <img
+                                  src={uAvatar}
+                                  alt={u.username}
+                                  className="h-7 w-7 rounded-full object-cover"
+                                />
+                              ) : (
+                                <span className="h-7 w-7 rounded-full bg-[#2a3942] flex items-center justify-center text-xs font-semibold text-[#e9edef]">
+                                  {u.username.charAt(0).toUpperCase()}
+                                </span>
+                              )}
+                              <span
+                                className={`absolute bottom-0 right-0 h-2 w-2 rounded-full ring-2 ring-[#202c33] ${
+                                  isOnline ? "bg-[#00a884]" : "bg-[#667781]"
+                                }`}
+                              />
+                            </span>
+                            <span className="truncate font-medium">
+                              {u.username}
+                            </span>
+                          </span>
+                          <span className="text-[11px] text-[#00a884]">
+                            Chat
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {/* Direct Messages */}
+          <section aria-label="Direct messages">
+            <div className="flex items-center justify-between px-4 py-1">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#00a884]">
+                Direct Messages
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowPeople((prev) => !prev)}
+                className="text-xs font-medium text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
+              >
+                + New
+              </button>
+            </div>
+
+            {directs.length === 0 ? (
+              <p className="px-4 py-2 text-xs text-[#8696a0]">
+                No direct chats yet.
+              </p>
+            ) : (
+              <ul>
+                {directs.map((room) => {
+                  const active = room.id === activeRoomId;
+                  const isOnline =
+                    room.otherUserId !== null &&
+                    onlineUserIds.has(room.otherUserId);
+                  const dmAvatar =
+                    room.otherUserId !== null
+                      ? resolveAssetUrl(userAvatarMap.get(room.otherUserId))
+                      : null;
+
+                  return (
+                    <li key={room.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectRoom(room.id);
+                          onClose();
+                        }}
+                        className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 transition cursor-pointer border-b border-[#222e35]/60 ${
+                          active
+                            ? "bg-[#2a3942]"
+                            : "hover:bg-[#202c33]"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative shrink-0">
+                            {dmAvatar ? (
+                              <img
+                                src={dmAvatar}
+                                alt={room.name}
+                                className="h-11 w-11 rounded-full object-cover"
+                              />
+                            ) : (
+                              <div className="h-11 w-11 rounded-full bg-[#2a3942] flex items-center justify-center text-sm font-semibold text-[#e9edef]">
+                                {room.name.charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <span
+                              className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-[#111b21] ${
+                                isOnline ? "bg-[#00a884]" : "bg-[#667781]"
+                              }`}
+                              title={isOnline ? "Online" : "Offline"}
+                            />
+                          </div>
+                          <div className="text-left min-w-0">
+                            <p className="text-sm font-medium text-[#e9edef] truncate">
+                              {room.name}
+                            </p>
+                            <p className="text-xs text-[#8696a0]">
+                              {isOnline ? "online" : "offline"}
+                            </p>
+                          </div>
+                        </div>
+
+                        {room.unread > 0 && (
+                          <span className="shrink-0 min-w-5 h-5 rounded-full bg-[#00a884] px-1.5 flex items-center justify-center text-[11px] font-bold text-[#111b21]">
+                            {room.unread}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
           {/* Channels */}
           <section aria-label="Channels">
-            <div className="flex items-center justify-between px-2 mb-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <div className="flex items-center justify-between px-4 py-1">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#00a884]">
                 Channels
               </h2>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -186,7 +411,7 @@ export default function Sidebar({
                     setShowBrowse(next);
                     if (next) onRefreshPublicRooms();
                   }}
-                  className="rounded-md px-2 py-1 text-[11px] font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 cursor-pointer"
+                  className="text-xs font-medium text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
                 >
                   {showBrowse ? "Hide" : "Browse"}
                 </button>
@@ -198,7 +423,7 @@ export default function Sidebar({
                   }}
                   aria-label="Create channel"
                   title="Create channel"
-                  className="h-6 w-6 rounded-md flex items-center justify-center text-sm font-semibold text-slate-400 hover:bg-slate-800 hover:text-slate-100 cursor-pointer"
+                  className="h-6 w-6 rounded-full flex items-center justify-center text-sm font-semibold text-[#8696a0] hover:bg-[#2a3942] hover:text-[#e9edef] cursor-pointer"
                 >
                   +
                 </button>
@@ -208,7 +433,7 @@ export default function Sidebar({
             {showNewRoom && (
               <form
                 onSubmit={handleCreateSubmit}
-                className="mb-3 rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 space-y-2"
+                className="mx-3 my-2 rounded-xl border border-[#2a3942] bg-[#202c33] p-2.5 space-y-2"
               >
                 <label htmlFor="new-room-name" className="sr-only">
                   Channel name
@@ -225,7 +450,7 @@ export default function Sidebar({
                   minLength={2}
                   maxLength={30}
                   required
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#2a3942] bg-[#111b21] px-2.5 py-1.5 text-sm text-[#e9edef] placeholder:text-[#667781] focus:border-[#00a884] focus:outline-none"
                 />
                 {roomError && (
                   <p role="alert" className="text-xs text-rose-300">
@@ -236,14 +461,14 @@ export default function Sidebar({
                   <button
                     type="button"
                     onClick={() => setShowNewRoom(false)}
-                    className="rounded-lg px-2.5 py-1 text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
+                    className="rounded-lg px-2.5 py-1 text-xs text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={creatingRoom}
-                    className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+                    className="rounded-lg bg-[#00a884] px-3 py-1 text-xs font-semibold text-[#111b21] hover:bg-[#06cf9c] disabled:opacity-50 cursor-pointer"
                   >
                     {creatingRoom ? "Creating..." : "Create"}
                   </button>
@@ -251,7 +476,47 @@ export default function Sidebar({
               </form>
             )}
 
-            <ul className="space-y-0.5">
+            {showBrowse && (
+              <div className="mx-3 my-2 rounded-xl border border-[#2a3942] bg-[#202c33] p-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8696a0] mb-2">
+                  Public channels
+                </p>
+                {publicRooms.length === 0 ? (
+                  <p className="text-xs text-[#8696a0]">
+                    No other public channels right now.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {publicRooms.map((room) => (
+                      <li
+                        key={room.id}
+                        className="flex items-center justify-between gap-2 text-xs text-[#e9edef]"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-medium truncate block">
+                            #{room.name}
+                          </span>
+                          <span className="text-[11px] text-[#8696a0]">
+                            {room._count.members}{" "}
+                            {room._count.members === 1 ? "member" : "members"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busyId === room.id}
+                          onClick={() => handleJoin(room.id)}
+                          className="shrink-0 rounded-lg bg-[#00a884] px-2.5 py-1 text-xs font-semibold text-[#111b21] hover:bg-[#06cf9c] transition cursor-pointer disabled:opacity-50"
+                        >
+                          {busyId === room.id ? "Joining..." : "Join"}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            <ul>
               {channels.map((room) => {
                 const active = room.id === activeRoomId;
                 return (
@@ -262,18 +527,25 @@ export default function Sidebar({
                         onSelectRoom(room.id);
                         onClose();
                       }}
-                      className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm transition cursor-pointer ${
-                        active
-                          ? "bg-indigo-600/20 text-indigo-200 font-medium border border-indigo-500/30"
-                          : "text-slate-300 hover:bg-slate-800/70 hover:text-slate-100 border border-transparent"
+                      className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 transition cursor-pointer border-b border-[#222e35]/60 ${
+                        active ? "bg-[#2a3942]" : "hover:bg-[#202c33]"
                       }`}
                     >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <span className="text-slate-500 font-normal">#</span>
-                        <span className="truncate">{room.name}</span>
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span className="h-11 w-11 shrink-0 rounded-full bg-[#202c33] border border-[#2a3942] flex items-center justify-center text-base font-semibold text-[#00a884]">
+                          #
+                        </span>
+                        <span className="text-left min-w-0">
+                          <span className="block text-sm font-medium text-[#e9edef] truncate">
+                            {room.name}
+                          </span>
+                          <span className="block text-xs text-[#8696a0]">
+                            Group channel
+                          </span>
+                        </span>
                       </span>
                       {room.unread > 0 && (
-                        <span className="shrink-0 rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+                        <span className="shrink-0 min-w-5 h-5 rounded-full bg-[#00a884] px-1.5 flex items-center justify-center text-[11px] font-bold text-[#111b21]">
                           {room.unread}
                         </span>
                       )}
@@ -282,217 +554,7 @@ export default function Sidebar({
                 );
               })}
             </ul>
-
-            {showBrowse && (
-              <div className="mt-3 rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                  Public rooms to join
-                </p>
-                {publicRooms.length === 0 ? (
-                  <p className="text-xs text-slate-500">
-                    No other public rooms right now.
-                  </p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {publicRooms.map((room) => (
-                      <li
-                        key={room.id}
-                        className="flex items-center justify-between gap-2 text-xs text-slate-300"
-                      >
-                        <div className="min-w-0">
-                          <span className="font-medium truncate block">
-                            #{room.name}
-                          </span>
-                          <span className="text-[11px] text-slate-500">
-                            {room._count.members}{" "}
-                            {room._count.members === 1 ? "member" : "members"}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={busyId === room.id}
-                          onClick={() => handleJoin(room.id)}
-                          className="shrink-0 rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-600 hover:text-white transition cursor-pointer disabled:opacity-50"
-                        >
-                          {busyId === room.id ? "Joining..." : "Join"}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
           </section>
-
-          {/* Direct Messages */}
-          <section aria-label="Direct messages">
-            <div className="flex items-center justify-between px-2 mb-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Direct Messages
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowPeople((prev) => !prev)}
-                aria-label="Start direct message"
-                title="Start direct message"
-                className="rounded-md px-2 py-1 text-[11px] font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 cursor-pointer"
-              >
-                {showPeople ? "Hide" : "+ New"}
-              </button>
-            </div>
-
-            {showPeople && (
-              <div className="mb-3 rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                  People
-                </p>
-                {users.length === 0 ? (
-                  <p className="text-xs text-slate-500">No other users yet.</p>
-                ) : (
-                  <ul className="space-y-1 max-h-44 overflow-y-auto">
-                    {users.map((u) => {
-                      const isOnline = onlineUserIds.has(u.id);
-                      const uAvatar = resolveAssetUrl(u.avatarUrl);
-                      return (
-                        <li key={u.id}>
-                          <button
-                            type="button"
-                            disabled={busyId === u.id}
-                            onClick={() => handleStartDm(u.id)}
-                            className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-200 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
-                          >
-                            <span className="flex items-center gap-2 min-w-0">
-                              <span className="relative shrink-0">
-                                {uAvatar ? (
-                                  <img
-                                    src={uAvatar}
-                                    alt={u.username}
-                                    className="h-5 w-5 rounded-full object-cover"
-                                  />
-                                ) : (
-                                  <span className="h-5 w-5 rounded-full bg-slate-800 flex items-center justify-center text-[10px] font-semibold text-indigo-300">
-                                    {u.username.charAt(0).toUpperCase()}
-                                  </span>
-                                )}
-                                <span
-                                  className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-slate-950 ${
-                                    isOnline ? "bg-emerald-400" : "bg-slate-600"
-                                  }`}
-                                />
-                              </span>
-                              <span className="truncate">{u.username}</span>
-                            </span>
-                            <span className="text-[11px] text-indigo-400">
-                              Message
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            )}
-
-            {directs.length === 0 ? (
-              <p className="px-3 text-xs text-slate-500">
-                No direct messages yet.
-              </p>
-            ) : (
-              <ul className="space-y-0.5">
-                {directs.map((room) => {
-                  const active = room.id === activeRoomId;
-                  const isOnline =
-                    room.otherUserId !== null &&
-                    onlineUserIds.has(room.otherUserId);
-
-                  return (
-                    <li key={room.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectRoom(room.id);
-                          onClose();
-                        }}
-                        className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm transition cursor-pointer ${
-                          active
-                            ? "bg-indigo-600/20 text-indigo-200 font-medium border border-indigo-500/30"
-                            : "text-slate-300 hover:bg-slate-800/70 hover:text-slate-100 border border-transparent"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`h-2 w-2 rounded-full shrink-0 ${
-                              isOnline ? "bg-emerald-400" : "bg-slate-600"
-                            }`}
-                            title={isOnline ? "Online" : "Offline"}
-                          />
-                          <span className="truncate">{room.name}</span>
-                        </span>
-                        {room.unread > 0 && (
-                          <span className="shrink-0 rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-semibold text-white">
-                            {room.unread}
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        </div>
-
-        <div className="border-t border-slate-800 p-3 bg-slate-900/95 space-y-2">
-          {avatarError && (
-            <p role="alert" className="text-[11px] text-rose-300 px-1">
-              {avatarError}
-            </p>
-          )}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                onChange={handleAvatarChange}
-              />
-              <button
-                type="button"
-                disabled={uploadingAvatar}
-                onClick={() => avatarInputRef.current?.click()}
-                title="Change avatar (JPEG, PNG, WebP up to 2 MB)"
-                aria-label="Change avatar"
-                className="relative h-9 w-9 shrink-0 rounded-full bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center text-xs font-semibold text-indigo-200 overflow-hidden hover:ring-2 hover:ring-indigo-400 transition cursor-pointer disabled:opacity-50"
-              >
-                {myAvatar ? (
-                  <img
-                    src={myAvatar}
-                    alt={currentUser.username}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  currentUser.username.charAt(0).toUpperCase()
-                )}
-              </button>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-100 truncate">
-                  @{currentUser.username}
-                </p>
-                <p className="text-[11px] text-slate-400 truncate">
-                  {uploadingAvatar ? "Uploading avatar..." : currentUser.email}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="shrink-0 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
-            >
-              Sign out
-            </button>
-          </div>
         </div>
       </aside>
     </>

@@ -148,19 +148,16 @@ export default function MessageInput({
     !disabled && !uploading && (Boolean(selectedFile) || Boolean(text.trim()));
 
   return (
-    <div className="border-t border-slate-800 bg-slate-900/90">
+    <div className="border-t border-[#222e35] bg-[#202c33]">
       {uploadError && (
-        <div
-          role="alert"
-          className="px-4 pt-2.5 text-xs text-rose-300"
-        >
+        <div role="alert" className="px-4 pt-2.5 text-xs text-rose-300">
           {uploadError}
         </div>
       )}
 
       {selectedFile && (
         <div className="px-3 sm:px-4 pt-2.5 flex items-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-xs text-indigo-200 max-w-full">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-[#00a884]/40 bg-[#005c4b]/40 px-3 py-1.5 text-xs text-[#e9edef] max-w-full">
             <span aria-hidden="true">📎</span>
             <span className="truncate max-w-52 sm:max-w-xs">
               {selectedFile.name}
@@ -169,7 +166,7 @@ export default function MessageInput({
               type="button"
               onClick={() => setSelectedFile(null)}
               aria-label="Remove attachment"
-              className="text-indigo-300 hover:text-white cursor-pointer"
+              className="text-[#8696a0] hover:text-white cursor-pointer"
             >
               ✕
             </button>
@@ -179,7 +176,7 @@ export default function MessageInput({
 
       <form
         onSubmit={handleSubmit}
-        className="p-3 sm:p-4 flex items-center gap-2"
+        className="px-3 py-2.5 sm:px-4 flex items-center gap-2.5"
       >
         <input
           ref={fileInputRef}
@@ -194,7 +191,7 @@ export default function MessageInput({
           onClick={() => fileInputRef.current?.click()}
           aria-label="Attach file"
           title="Attach image, PDF, or TXT (max 5 MB)"
-          className="min-h-12 min-w-12 rounded-xl border border-slate-700 bg-slate-950/80 text-slate-300 hover:bg-slate-800 hover:text-white transition disabled:opacity-50 cursor-pointer flex items-center justify-center"
+          className="h-11 w-11 shrink-0 rounded-full text-lg text-[#8696a0] hover:bg-[#2a3942] hover:text-[#e9edef] transition disabled:opacity-50 cursor-pointer flex items-center justify-center"
         >
           📎
         </button>
@@ -217,19 +214,20 @@ export default function MessageInput({
             disabled
               ? "Connecting to chat..."
               : selectedFile
-                ? "Add an optional caption..."
+                ? "Add a caption..."
                 : roomName
-                  ? `Message ${roomName}`
-                  : "Write a message..."
+                  ? `Type a message to ${roomName}`
+                  : "Type a message"
           }
-          className="min-h-12 flex-1 rounded-xl border border-slate-700 bg-slate-950/80 px-4 text-base text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-2 focus:outline-offset-0 focus:outline-indigo-500 disabled:opacity-50"
+          className="min-h-11 flex-1 rounded-full bg-[#2a3942] px-4 text-base text-[#e9edef] placeholder:text-[#8696a0] focus:outline-none focus:ring-1 focus:ring-[#00a884] disabled:opacity-50"
         />
         <button
           type="submit"
           disabled={!canSubmit}
-          className="min-h-12 px-4 sm:px-5 rounded-xl bg-indigo-600 text-sm font-semibold text-white shadow-md shadow-indigo-600/20 transition hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          aria-label={uploading ? "Sending" : "Send message"}
+          className="h-11 w-11 shrink-0 rounded-full bg-[#00a884] text-[#111b21] font-bold flex items-center justify-center transition hover:bg-[#06cf9c] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
-          {uploading ? "Sending..." : "Send"}
+          {uploading ? "…" : "➤"}
         </button>
       </form>
     </div>

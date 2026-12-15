@@ -76,195 +76,204 @@ export default function AuthForm({ onSuccess }: AuthFormProps) {
   };
 
   return (
-    <div className="min-h-dvh bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-6 sm:p-8 shadow-2xl shadow-indigo-950/30">
-        <div className="flex items-center gap-3 mb-6">
+    <div className="min-h-dvh bg-[#111b21] text-[#e9edef] flex flex-col">
+      {/* Classic WhatsApp Web top green accent band */}
+      <div className="h-36 sm:h-44 bg-[#00a884] shrink-0 flex items-center justify-center px-4">
+        <div className="w-full max-w-md flex items-center gap-3 text-[#111b21]">
           <div
-            className="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-indigo-500/25"
+            className="h-10 w-10 rounded-full bg-[#111b21]/15 flex items-center justify-center text-xl font-bold"
             aria-hidden="true"
           >
-            C
+            💬
           </div>
-          <div>
-            <h1 id={headingId} className="text-xl font-semibold tracking-tight">
-              {mode === "login" ? "Welcome back" : "Create your account"}
+          <span className="text-lg font-semibold tracking-wide uppercase text-white">
+            WhatsApp Web
+          </span>
+        </div>
+      </div>
+
+      <div className="flex-1 flex items-start justify-center px-4 -mt-12 sm:-mt-16 pb-8">
+        <div className="w-full max-w-md rounded-xl border border-[#222e35] bg-[#202c33] p-6 sm:p-8 shadow-2xl">
+          <div className="mb-6">
+            <h1 id={headingId} className="text-xl font-semibold text-[#e9edef]">
+              {mode === "login" ? "Sign in to your account" : "Create account"}
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-[#8696a0] mt-1">
               {mode === "login"
-                ? "Sign in to join the global chat"
-                : "Pick a username and start chatting"}
+                ? "Connect with channels and direct messages"
+                : "Choose a handle to start messaging"}
             </p>
           </div>
-        </div>
 
-        <div
-          className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950/80 p-1 mb-6 border border-slate-800"
-          role="tablist"
-          aria-label="Authentication mode"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "login"}
-            onClick={() => switchMode("login")}
-            className={`min-h-11 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-              mode === "login"
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            Sign in
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "register"}
-            onClick={() => switchMode("register")}
-            className={`min-h-11 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-              mode === "register"
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            Create account
-          </button>
-        </div>
-
-        {error && (
           <div
-            role="alert"
-            aria-live="polite"
-            className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+            className="grid grid-cols-2 gap-1 rounded-lg bg-[#111b21] p-1 mb-6 border border-[#2a3942]"
+            role="tablist"
+            aria-label="Authentication mode"
           >
-            {error}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "login"}
+              onClick={() => switchMode("login")}
+              className={`min-h-11 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                mode === "login"
+                  ? "bg-[#00a884] text-[#111b21] font-semibold"
+                  : "text-[#8696a0] hover:text-[#e9edef]"
+              }`}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "register"}
+              onClick={() => switchMode("register")}
+              className={`min-h-11 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                mode === "register"
+                  ? "bg-[#00a884] text-[#111b21] font-semibold"
+                  : "text-[#8696a0] hover:text-[#e9edef]"
+              }`}
+            >
+              Create account
+            </button>
           </div>
-        )}
 
-        <form
-          onSubmit={handleSubmit}
-          aria-labelledby={headingId}
-          className="space-y-4"
-        >
-          {mode === "register" && (
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor={usernameId}
-                className="text-sm font-medium text-slate-200"
-              >
-                Username
-              </label>
-              <input
-                id={usernameId}
-                name="username"
-                type="text"
-                autoComplete="nickname"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="next"
-                minLength={3}
-                maxLength={20}
-                pattern="[a-zA-Z0-9_]+"
-                required
-                value={username}
-                onChange={(e) => {
-                  setUsername(e.target.value);
-                  if (error) setError(null);
-                }}
-                placeholder="aayush_01"
-                className="min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-2 focus:outline-offset-0 focus:outline-indigo-500"
-              />
-              <p className="text-xs text-slate-400">
-                3–20 characters: letters, numbers, and underscores.
-              </p>
+          {error && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+            >
+              {error}
             </div>
           )}
 
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor={emailId}
-              className="text-sm font-medium text-slate-200"
-            >
-              Email
-            </label>
-            <input
-              id={emailId}
-              name="email"
-              type="email"
-              autoComplete="username"
-              spellCheck={false}
-              enterKeyHint="next"
-              required
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (error) setError(null);
-              }}
-              placeholder="you@example.com"
-              className="min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-2 focus:outline-offset-0 focus:outline-indigo-500"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label
-                htmlFor={passwordId}
-                className="text-sm font-medium text-slate-200"
-              >
-                Password
-              </label>
-              <button
-                type="button"
-                aria-pressed={showPassword}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="text-xs font-medium text-indigo-400 hover:text-indigo-300 px-2 py-1 rounded cursor-pointer"
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
-            <input
-              id={passwordId}
-              name="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete={
-                mode === "login" ? "current-password" : "new-password"
-              }
-              minLength={mode === "register" ? 6 : undefined}
-              enterKeyHint="done"
-              required
-              aria-describedby={
-                mode === "register" ? passwordHintId : undefined
-              }
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (error) setError(null);
-              }}
-              placeholder="••••••••"
-              className="min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-2 focus:outline-offset-0 focus:outline-indigo-500"
-            />
-            {mode === "register" && (
-              <p id={passwordHintId} className="text-xs text-slate-400">
-                At least 6 characters.
-              </p>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="mt-2 min-h-12 w-full rounded-xl bg-indigo-600 px-4 font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          <form
+            onSubmit={handleSubmit}
+            aria-labelledby={headingId}
+            className="space-y-4"
           >
-            {submitting
-              ? mode === "login"
-                ? "Signing in..."
-                : "Creating account..."
-              : mode === "login"
-                ? "Sign in"
-                : "Create account"}
-          </button>
-        </form>
+            {mode === "register" && (
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor={usernameId}
+                  className="text-sm font-medium text-[#d1d7db]"
+                >
+                  Username
+                </label>
+                <input
+                  id={usernameId}
+                  name="username"
+                  type="text"
+                  autoComplete="nickname"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  minLength={3}
+                  maxLength={20}
+                  pattern="[a-zA-Z0-9_]+"
+                  required
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder="aayush_01"
+                  className="min-h-12 w-full rounded-lg border border-[#2a3942] bg-[#111b21] px-3.5 text-base text-[#e9edef] placeholder:text-[#667781] focus:border-[#00a884] focus:outline-2 focus:outline-offset-0 focus:outline-[#00a884]"
+                />
+                <p className="text-xs text-[#8696a0]">
+                  3–20 characters: letters, numbers, and underscores.
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor={emailId}
+                className="text-sm font-medium text-[#d1d7db]"
+              >
+                Email
+              </label>
+              <input
+                id={emailId}
+                name="email"
+                type="email"
+                autoComplete="username"
+                spellCheck={false}
+                enterKeyHint="next"
+                required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder="you@example.com"
+                className="min-h-12 w-full rounded-lg border border-[#2a3942] bg-[#111b21] px-3.5 text-base text-[#e9edef] placeholder:text-[#667781] focus:border-[#00a884] focus:outline-2 focus:outline-offset-0 focus:outline-[#00a884]"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor={passwordId}
+                  className="text-sm font-medium text-[#d1d7db]"
+                >
+                  Password
+                </label>
+                <button
+                  type="button"
+                  aria-pressed={showPassword}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="text-xs font-medium text-[#00a884] hover:text-[#25d366] px-2 py-1 rounded cursor-pointer"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+              <input
+                id={passwordId}
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete={
+                  mode === "login" ? "current-password" : "new-password"
+                }
+                minLength={mode === "register" ? 6 : undefined}
+                enterKeyHint="done"
+                required
+                aria-describedby={
+                  mode === "register" ? passwordHintId : undefined
+                }
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder="••••••••"
+                className="min-h-12 w-full rounded-lg border border-[#2a3942] bg-[#111b21] px-3.5 text-base text-[#e9edef] placeholder:text-[#667781] focus:border-[#00a884] focus:outline-2 focus:outline-offset-0 focus:outline-[#00a884]"
+              />
+              {mode === "register" && (
+                <p id={passwordHintId} className="text-xs text-[#8696a0]">
+                  At least 6 characters.
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="mt-2 min-h-12 w-full rounded-lg bg-[#00a884] px-4 font-semibold text-[#111b21] transition hover:bg-[#06cf9c] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {submitting
+                ? mode === "login"
+                  ? "Signing in..."
+                  : "Creating account..."
+                : mode === "login"
+                  ? "Sign in"
+                  : "Create account"}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

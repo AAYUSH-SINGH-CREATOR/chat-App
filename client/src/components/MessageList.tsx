@@ -108,12 +108,15 @@ export default function MessageList({
 
   if (!room) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-400">
-        <p className="text-sm font-medium text-slate-200">
-          Select a channel or direct message
+      <div className="wa-wallpaper flex-1 flex flex-col items-center justify-center p-6 text-center text-[#8696a0]">
+        <div className="h-16 w-16 rounded-full bg-[#202c33] border border-[#2a3942] flex items-center justify-center text-3xl mb-4">
+          💬
+        </div>
+        <p className="text-base font-medium text-[#e9edef]">
+          WhatsApp Web Chat
         </p>
-        <p className="text-xs text-slate-400 mt-1">
-          Pick a conversation from the sidebar to start chatting.
+        <p className="text-xs text-[#8696a0] mt-1 max-w-xs">
+          Select a chat or channel from the left sidebar to send and receive messages.
         </p>
       </div>
     );
@@ -121,33 +124,27 @@ export default function MessageList({
 
   if (loading) {
     return (
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-        <div className="h-14 w-2/3 rounded-2xl bg-slate-800/60 animate-pulse" />
-        <div className="h-14 w-1/2 ml-auto rounded-2xl bg-indigo-900/40 animate-pulse" />
-        <div className="h-14 w-3/5 rounded-2xl bg-slate-800/60 animate-pulse" />
+      <div className="wa-wallpaper flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+        <div className="h-14 w-2/3 rounded-xl bg-[#202c33]/80 animate-pulse" />
+        <div className="h-14 w-1/2 ml-auto rounded-xl bg-[#005c4b]/60 animate-pulse" />
+        <div className="h-14 w-3/5 rounded-xl bg-[#202c33]/80 animate-pulse" />
       </div>
     );
   }
 
   return (
-    <div className="flex-1 flex flex-col min-h-0">
+    <div className="wa-wallpaper flex-1 flex flex-col min-h-0">
       {messages.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-400">
-          <div className="h-12 w-12 rounded-2xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-xl mb-3">
-            💬
-          </div>
-          <p className="text-sm font-medium text-slate-200">
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-[#8696a0]">
+          <div className="rounded-xl bg-[#182229] border border-[#222e35] px-4 py-2 text-xs text-[#8696a0] shadow">
             {room.isDirect
-              ? `Start a conversation with ${room.name}`
-              : `Welcome to #${room.name}`}
-          </p>
-          <p className="text-xs text-slate-400 mt-1">
-            No messages here yet. Say hello below!
-          </p>
+              ? `No messages with ${room.name} yet. Say hello!`
+              : `Welcome to #${room.name}. Send the first message!`}
+          </div>
         </div>
       ) : (
         <div
-          className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 space-y-3"
+          className="flex-1 overflow-y-auto px-3 py-4 sm:px-8 space-y-2.5"
           aria-live="polite"
           aria-label="Chat messages"
         >
@@ -157,7 +154,7 @@ export default function MessageList({
                 type="button"
                 disabled={loadingMore}
                 onClick={onLoadMore}
-                className="rounded-full border border-slate-700 bg-slate-900 px-4 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer disabled:opacity-50"
+                className="rounded-full border border-[#2a3942] bg-[#182229] px-4 py-1.5 text-xs font-medium text-[#d1d7db] hover:bg-[#202c33] transition cursor-pointer disabled:opacity-50"
               >
                 {loadingMore ? "Loading older..." : "Load older messages"}
               </button>
@@ -178,13 +175,13 @@ export default function MessageList({
             return (
               <div
                 key={msg.id}
-                className={`group flex items-end gap-2.5 ${
+                className={`group flex items-end gap-2 ${
                   isMine ? "justify-end" : "justify-start"
                 }`}
               >
-                {!isMine && (
+                {!isMine && !room.isDirect && (
                   <div
-                    className="h-8 w-8 shrink-0 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-semibold text-indigo-300 overflow-hidden"
+                    className="h-7 w-7 shrink-0 rounded-full bg-[#202c33] border border-[#2a3942] flex items-center justify-center text-[11px] font-semibold text-[#00a884] overflow-hidden"
                     aria-hidden="true"
                   >
                     {senderAvatar ? (
@@ -200,27 +197,27 @@ export default function MessageList({
                 )}
 
                 <div
-                  className={`flex flex-col max-w-[82%] sm:max-w-[68%] ${
+                  className={`flex flex-col max-w-[85%] sm:max-w-[65%] ${
                     isMine ? "items-end" : "items-start"
                   }`}
                 >
                   <div
-                    className={`relative rounded-2xl px-3.5 py-2.5 shadow-sm ${
+                    className={`relative rounded-xl px-3 py-2 shadow-sm ${
                       isDeleted
-                        ? "bg-slate-900/80 text-slate-500 border border-slate-800 italic"
+                        ? "bg-[#182229] text-[#8696a0] border border-[#222e35] italic"
                         : isMine
-                          ? "bg-indigo-600 text-white rounded-br-sm"
-                          : "bg-slate-800/90 text-slate-100 border border-slate-700/70 rounded-bl-sm"
+                          ? "bg-[#005c4b] text-[#e9edef] rounded-tr-xs"
+                          : "bg-[#202c33] text-[#e9edef] rounded-tl-xs"
                     }`}
                   >
-                    {!isMine && !isDeleted && (
-                      <div className="text-xs font-semibold text-indigo-300 mb-1">
+                    {!isMine && !room.isDirect && !isDeleted && (
+                      <div className="text-xs font-semibold text-[#00a884] mb-0.5">
                         {senderName}
                       </div>
                     )}
 
                     {isDeleted ? (
-                      <p className="text-sm">This message was deleted</p>
+                      <p className="text-[13px]">🚫 This message was deleted</p>
                     ) : editingId === msg.id ? (
                       <form
                         onSubmit={(e) => submitEdit(e, msg.id)}
@@ -232,19 +229,19 @@ export default function MessageList({
                           onChange={(e) => setEditText(e.target.value)}
                           maxLength={2000}
                           autoFocus
-                          className="w-full rounded-lg border border-indigo-300/40 bg-slate-950/60 px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-white"
+                          className="w-full rounded-lg border border-[#00a884]/60 bg-[#111b21]/80 px-2.5 py-1.5 text-sm text-[#e9edef] focus:outline-none focus:border-[#00a884]"
                         />
                         <div className="flex justify-end gap-1.5 text-xs">
                           <button
                             type="button"
                             onClick={() => setEditingId(null)}
-                            className="rounded-md px-2 py-1 text-indigo-100 hover:bg-indigo-500/40 cursor-pointer"
+                            className="rounded-md px-2 py-1 text-[#d1d7db] hover:bg-black/20 cursor-pointer"
                           >
                             Cancel
                           </button>
                           <button
                             type="submit"
-                            className="rounded-md bg-white px-2.5 py-1 font-medium text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                            className="rounded-md bg-[#00a884] px-2.5 py-1 font-semibold text-[#111b21] hover:bg-[#06cf9c] cursor-pointer"
                           >
                             Save
                           </button>
@@ -253,18 +250,18 @@ export default function MessageList({
                     ) : (
                       <>
                         {fileUrl && (
-                          <div className="mb-2">
+                          <div className="mb-1.5">
                             {msg.fileType?.startsWith("image/") ? (
                               <a
                                 href={fileUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="block overflow-hidden rounded-xl border border-white/10"
+                                className="block overflow-hidden rounded-lg border border-black/20"
                               >
                                 <img
                                   src={fileUrl}
                                   alt={msg.fileName ?? "Attachment"}
-                                  className="max-h-64 w-auto object-contain bg-slate-950/40"
+                                  className="max-h-64 w-auto object-contain bg-[#111b21]"
                                 />
                               </a>
                             ) : (
@@ -272,10 +269,10 @@ export default function MessageList({
                                 href={fileUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs border transition ${
+                                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs border transition ${
                                   isMine
-                                    ? "bg-indigo-700/60 border-indigo-400/30 hover:bg-indigo-700"
-                                    : "bg-slate-900/70 border-slate-700 hover:bg-slate-900"
+                                    ? "bg-[#024d3f] border-[#00a884]/30 hover:bg-[#024337]"
+                                    : "bg-[#182229] border-[#2a3942] hover:bg-[#111b21]"
                                 }`}
                               >
                                 <span aria-hidden="true">📎</span>
@@ -284,7 +281,7 @@ export default function MessageList({
                                     {msg.fileName ?? "Download file"}
                                   </span>
                                   {msg.fileSize ? (
-                                    <span className="text-[11px] opacity-75">
+                                    <span className="text-[11px] text-[#8696a0]">
                                       {formatBytes(msg.fileSize)}
                                     </span>
                                   ) : null}
@@ -295,7 +292,7 @@ export default function MessageList({
                         )}
 
                         {msg.text && (
-                          <p className="text-sm sm:text-[15px] leading-relaxed whitespace-pre-wrap break-words">
+                          <p className="text-sm sm:text-[14.5px] leading-relaxed whitespace-pre-wrap break-words">
                             {msg.text}
                           </p>
                         )}
@@ -303,16 +300,21 @@ export default function MessageList({
                     )}
 
                     <div
-                      className={`mt-1 flex items-center justify-end gap-1.5 text-[11px] ${
+                      className={`mt-1 flex items-center justify-end gap-1 text-[11px] ${
                         isDeleted
-                          ? "text-slate-600"
+                          ? "text-[#667781]"
                           : isMine
-                            ? "text-indigo-200"
-                            : "text-slate-400"
+                            ? "text-[#99beb7]"
+                            : "text-[#8696a0]"
                       }`}
                     >
-                      {msg.editedAt && !isDeleted && <span>(edited)</span>}
+                      {msg.editedAt && !isDeleted && <span>Edited</span>}
                       <span>{formatTime(msg.createdAt)}</span>
+                      {isMine && !isDeleted && (
+                        <span className="text-[#53bdeb] font-semibold" aria-hidden="true">
+                          ✓✓
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -326,8 +328,8 @@ export default function MessageList({
                           onClick={() => onToggleReaction(msg.id, r.emoji)}
                           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs border transition cursor-pointer ${
                             r.reactedByMe
-                              ? "bg-indigo-600/30 border-indigo-500 text-indigo-100"
-                              : "bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500"
+                              ? "bg-[#005c4b]/70 border-[#00a884] text-[#e9edef]"
+                              : "bg-[#202c33] border-[#2a3942] text-[#d1d7db] hover:border-[#8696a0]"
                           }`}
                         >
                           <span>{r.emoji}</span>
@@ -345,7 +347,7 @@ export default function MessageList({
                           }
                           aria-label="Add reaction"
                           title="Add reaction"
-                          className="rounded-full border border-slate-800 bg-slate-900/90 px-2 py-0.5 text-xs text-slate-400 hover:text-slate-100 hover:border-slate-700 cursor-pointer"
+                          className="rounded-full border border-[#2a3942] bg-[#202c33] px-2 py-0.5 text-xs text-[#8696a0] hover:text-[#e9edef] cursor-pointer"
                         >
                           ☺+
                         </button>
@@ -356,7 +358,7 @@ export default function MessageList({
                               <button
                                 type="button"
                                 onClick={() => startEdit(msg)}
-                                className="rounded-md px-1.5 py-0.5 text-[11px] text-slate-400 hover:text-slate-100 hover:bg-slate-800 cursor-pointer"
+                                className="rounded-md px-1.5 py-0.5 text-[11px] text-[#8696a0] hover:text-[#e9edef] hover:bg-[#202c33] cursor-pointer"
                               >
                                 Edit
                               </button>
@@ -372,7 +374,7 @@ export default function MessageList({
                         )}
 
                         {pickerMessageId === msg.id && (
-                          <div className="absolute bottom-7 left-0 z-20 flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-xl">
+                          <div className="absolute bottom-7 left-0 z-20 flex items-center gap-1 rounded-full border border-[#2a3942] bg-[#233138] px-2 py-1 shadow-xl">
                             {REACTIONS.map((emoji) => (
                               <button
                                 key={emoji}
@@ -381,7 +383,7 @@ export default function MessageList({
                                   onToggleReaction(msg.id, emoji);
                                   setPickerMessageId(null);
                                 }}
-                                className="rounded-lg p-1 text-base hover:bg-slate-800 cursor-pointer"
+                                className="rounded-full p-1 text-base hover:bg-[#2a3942] cursor-pointer"
                               >
                                 {emoji}
                               </button>
@@ -401,7 +403,7 @@ export default function MessageList({
 
       {typingUsernames.length > 0 && (
         <div
-          className="px-4 sm:px-6 py-1.5 text-xs text-slate-400 italic"
+          className="px-4 sm:px-8 py-1.5 text-xs text-[#00a884] italic"
           aria-live="polite"
         >
           {formatTypingText(typingUsernames)}
