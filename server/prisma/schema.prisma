@@ -33,13 +33,13 @@ model Message {
 model User {
   id           Int          @id @default(autoincrement())
   username     String       @unique
-  email        String       @unique
+  phone        String       @unique
   passwordHash String
+  avatarUrl    String?
   createdAt    DateTime     @default(now())
   messages     Message[]
   memberships  RoomMember[]
-  avatarUrl String?
-  reactions Reaction[]
+  reactions    Reaction[]
 }
 model Room {
   id        Int          @id @default(autoincrement())
@@ -72,4 +72,15 @@ model Reaction {
   message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
 
   @@unique([userId, messageId, emoji])
+}
+
+model OtpCode {
+  id          Int      @id @default(autoincrement())
+  phone       String   @unique
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int      @default(0)
+  lastSentAt  DateTime
+  sendCount   Int      @default(1)
+  windowStart DateTime
 }
