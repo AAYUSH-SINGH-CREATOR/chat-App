@@ -67,11 +67,15 @@ export const swaggerSpec = {
         type: "object",
         properties: {
           id: { type: "integer", example: 1 },
-          username: { type: "string", example: "aayush" },
-          email: { type: "string", format: "email", example: "aayush@example.com" },
+          username: { type: "string", example: "aayush_01" },
+          phone: {
+            type: "string",
+            pattern: "^\\+[1-9]\\d{9,14}$",
+            example: "+919876543210",
+          },
           avatarUrl: { type: "string", nullable: true, example: "/uploads/avatar.png" },
         },
-        required: ["id", "username", "email", "avatarUrl"],
+        required: ["id", "username", "phone", "avatarUrl"],
       },
       UserSummary: {
         type: "object",
@@ -160,18 +164,90 @@ export const swaggerSpec = {
     },
   },
   paths: {
-    "/api/auth/register": {
+    "/api/auth/send-otp": {
       post: {
         tags: ["Auth"],
-        summary: "Register a new user",
+        summary: "Send a 6-digit SMS OTP verification code to a mobile number",
         requestBody: {
           required: true,
           content: {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["username", "email", "password"],
+                required: ["phone"],
                 properties: {
+                  phone: {
+                    type: "string",
+                    pattern: "^\\+[1-9]\\d{9,14}$",
+                    example: "+919876543210",
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "OTP sent successfully",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { ok: { type: "boolean", example: true } },
+                  required: ["ok"],
+                },
+              },
+            },
+          },
+          "400": {
+            description: "Invalid mobile number",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+            },
+          },
+          "409": {
+            description: "This number is already registered",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+            },
+          },
+          "429": {
+            description: "Cooldown active or too many OTP requests",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+            },
+          },
+          "502": {
+            description: "SMS provider failed to send code",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+            },
+          },
+        },
+      },
+    },
+    "/api/auth/register": {
+      post: {
+        tags: ["Auth"],
+        summary: "Verify SMS OTP and register a new user",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["phone", "code", "username", "password"],
+                properties: {
+                  phone: {
+                    type: "string",
+                    pattern: "^\\+[1-9]\\d{9,14}$",
+                    example: "+919876543210",
+                  },
+                  code: {
+                    type: "string",
+                    pattern: "^\\d{6}$",
+                    example: "123456",
+                  },
                   username: {
                     type: "string",
                     minLength: 3,
@@ -179,7 +255,6 @@ export const swaggerSpec = {
                     pattern: "^[a-zA-Z0-9_]+$",
                     example: "aayush_01",
                   },
-                  email: { type: "string", format: "email", example: "aayush@example.com" },
                   password: { type: "string", minLength: 6, maxLength: 72, example: "secret123" },
                 },
               },
@@ -194,13 +269,19 @@ export const swaggerSpec = {
             },
           },
           "400": {
-            description: "Validation error",
+            description: "Validation error, expired code, or incorrect code",
             content: {
               "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
             },
           },
           "409": {
-            description: "Username or email already taken",
+            description: "Username or phone number already registered",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+            },
+          },
+          "429": {
+            description: "Too many wrong attempts or rate-limited",
             content: {
               "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
             },
@@ -211,16 +292,20 @@ export const swaggerSpec = {
     "/api/auth/login": {
       post: {
         tags: ["Auth"],
-        summary: "Log in with email and password",
+        summary: "Log in with mobile number and password",
         requestBody: {
           required: true,
           content: {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["email", "password"],
+                required: ["phone", "password"],
                 properties: {
-                  email: { type: "string", format: "email", example: "aayush@example.com" },
+                  phone: {
+                    type: "string",
+                    pattern: "^\\+[1-9]\\d{9,14}$",
+                    example: "+919876543210",
+                  },
                   password: { type: "string", example: "secret123" },
                 },
               },
@@ -241,7 +326,7 @@ export const swaggerSpec = {
             },
           },
           "401": {
-            description: "Invalid email or password",
+            description: "Invalid phone number or password",
             content: {
               "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
             },
