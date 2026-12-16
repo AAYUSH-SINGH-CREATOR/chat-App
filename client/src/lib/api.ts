@@ -18,7 +18,7 @@ const isLocalhost =
 
 export const API_URL =
   import.meta.env.VITE_API_URL?.replace(/\/$/, "") ||
-  (isLocalhost ? LOCAL_URL : PROD_URL);
+  (import.meta.env.DEV || isLocalhost ? LOCAL_URL : PROD_URL);
 
 export function resolveAssetUrl(path?: string | null): string | null {
   if (!path) return null;
@@ -61,9 +61,17 @@ async function request<T>(
   return data as T;
 }
 
+export function sendOtp(phone: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>("/api/auth/send-otp", {
+    method: "POST",
+    body: JSON.stringify({ phone }),
+  });
+}
+
 export function registerUser(payload: {
+  phone: string;
+  code: string;
   username: string;
-  email: string;
   password: string;
 }): Promise<AuthResponse> {
   return request<AuthResponse>("/api/auth/register", {
@@ -73,7 +81,7 @@ export function registerUser(payload: {
 }
 
 export function loginUser(payload: {
-  email: string;
+  phone: string;
   password: string;
 }): Promise<AuthResponse> {
   return request<AuthResponse>("/api/auth/login", {
