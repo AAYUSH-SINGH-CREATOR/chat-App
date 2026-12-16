@@ -1,7 +1,9 @@
 import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import multer from "multer";
+import swaggerUi from "swagger-ui-express";
 import { CLIENT_URLS } from "./config/env";
+import { swaggerSpec } from "./config/swagger";
 import { UPLOAD_DIR } from "./config/upload";
 import routes from "./routes";
 
@@ -21,6 +23,11 @@ app.use(
     },
   })
 );
+
+app.get("/api-docs.json", (_req, res) => {
+  res.json(swaggerSpec);
+});
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec, { explorer: true }));
 
 app.use("/", routes);
 
