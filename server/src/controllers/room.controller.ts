@@ -3,19 +3,25 @@ import { Server } from "socket.io";
 import { prisma } from "../config/prisma";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { isMember, saveMessage, getMessages, searchMessages } from "../services/message.service";
-import { roomNameSchema, validate } from "../validation";
-
+import { validate } from "../validation";
 
 const joinSockets = (req: AuthRequest, roomId: number, userId: number) => {
   const io = req.app.get("io") as Server;
   io.in(`user:${userId}`).socketsJoin(`room:${roomId}`);
 };
 
-export const listUsers = async (req: AuthRequest, res: Response) => {
+export const searchUsers = async (req: AuthRequest, res: Response) => {
+  const q = String(req.query.q ?? "").trim();
+  if (q.length < 2) return res.json([]);
+
   const users = await prisma.user.findMany({
-    where: { id: { not: req.userId } },
+    where: {
+      id: { not: req.userId },
+      username: { contains: q, mode: "insensitive" },
+    },
     select: { id: true, username: true, avatarUrl: true },
     orderBy: { username: "asc" },
+    take: 20,
   });
   res.json(users);
 };
@@ -27,7 +33,11 @@ export const getMyRooms = async (req: AuthRequest, res: Response) => {
     include: {
       room: {
         include: {
-          members: { include: { user: { select: { id: true, username: true } } } },
+          members: {
+            include: {
+              user: { select: { id: true, username: true, avatarUrl: true } },
+            },
+          },
         },
       },
     },
@@ -52,68 +62,13 @@ export const getMyRooms = async (req: AuthRequest, res: Response) => {
         name: other ? other.username : m.room.name,
         isDirect: m.room.isDirect,
         otherUserId: other?.id ?? null,
+        avatarUrl: other?.avatarUrl ?? null,
         unread,
       };
     })
   );
 
   res.json(rooms);
-};
-
-export const createRoom = async (req: AuthRequest, res: Response) => {
-  const { data, error } = validate(roomNameSchema, req.body);
-  if (!data) return res.status(400).json({ error });
-  const name = data.name;
-  if (name.length < 2 || name.length > 30) {
-    return res.status(400).json({ error: "Room name must be 2-30 characters" });
-  }
-  if (await prisma.room.findUnique({ where: { name } })) {
-    return res.status(409).json({ error: "Room name already taken" });
-  }
-
-  const room = await prisma.room.create({
-    data: { name, members: { create: { userId: req.userId! } } },
-  });
-  joinSockets(req, room.id, req.userId!);
-
-  res.status(201).json({
-    id: room.id,
-    name: room.name,
-    isDirect: false,
-    otherUserId: null,
-    unread: 0,
-  });
-};
-
-export const getPublicRooms = async (req: AuthRequest, res: Response) => {
-  const rooms = await prisma.room.findMany({
-    where: { isDirect: false, members: { none: { userId: req.userId! } } },
-    select: { id: true, name: true, _count: { select: { members: true } } },
-  });
-  res.json(rooms);
-};
-
-export const joinRoom = async (req: AuthRequest, res: Response) => {
-  const roomId = Number(req.params.id);
-  const room = await prisma.room.findUnique({ where: { id: roomId } });
-  if (!room || room.isDirect) {
-    return res.status(404).json({ error: "Room not found" });
-  }
-
-  await prisma.roomMember.upsert({
-    where: { userId_roomId: { userId: req.userId!, roomId } },
-    update: {},
-    create: { userId: req.userId!, roomId },
-  });
-  joinSockets(req, roomId, req.userId!);
-
-  res.json({
-    id: room.id,
-    name: room.name,
-    isDirect: false,
-    otherUserId: null,
-    unread: 0,
-  });
 };
 
 export const openDirect = async (req: AuthRequest, res: Response) => {
@@ -125,7 +80,7 @@ export const openDirect = async (req: AuthRequest, res: Response) => {
 
   const other = await prisma.user.findUnique({
     where: { id: otherId },
-    select: { id: true, username: true },
+    select: { id: true, username: true, avatarUrl: true },
   });
   if (!other) return res.status(404).json({ error: "User not found" });
 
@@ -156,6 +111,7 @@ export const openDirect = async (req: AuthRequest, res: Response) => {
     name: other.username,
     isDirect: true,
     otherUserId: other.id,
+    avatarUrl: other.avatarUrl,
     unread: 0,
   });
 };
