@@ -51,15 +51,8 @@ export interface Room {
   name: string;
   isDirect: boolean;
   otherUserId: number | null;
+  avatarUrl: string | null;
   unread: number;
-}
-
-export interface PublicRoom {
-  id: number;
-  name: string;
-  _count: {
-    members: number;
-  };
 }
 
 export interface AuthResponse {

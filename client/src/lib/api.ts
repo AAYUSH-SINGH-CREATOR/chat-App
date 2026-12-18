@@ -3,13 +3,12 @@ import type {
   DirectoryUser,
   Message,
   MessagesPage,
-  PublicRoom,
   Room,
   User,
 } from "../types";
 
 const PROD_URL = "https://chatappseven.duckdns.org";
-const LOCAL_URL = "http://localhost:3000";
+const LOCAL_URL = "http://localhost:4000";
 
 const isLocalhost =
   typeof window !== "undefined" &&
@@ -110,31 +109,12 @@ export function uploadAvatar(
   );
 }
 
-export function fetchUsers(token: string): Promise<DirectoryUser[]> {
-  return request<DirectoryUser[]>("/api/users", { method: "GET" }, token);
+export function searchUsers(token: string, query: string): Promise<DirectoryUser[]> {
+  return request<DirectoryUser[]>(`/api/users?q=${encodeURIComponent(query)}`, { method: "GET" }, token);
 }
 
 export function fetchMyRooms(token: string): Promise<Room[]> {
   return request<Room[]>("/api/rooms", { method: "GET" }, token);
-}
-
-export function createRoom(token: string, name: string): Promise<Room> {
-  return request<Room>(
-    "/api/rooms",
-    {
-      method: "POST",
-      body: JSON.stringify({ name }),
-    },
-    token
-  );
-}
-
-export function fetchPublicRooms(token: string): Promise<PublicRoom[]> {
-  return request<PublicRoom[]>("/api/rooms/public", { method: "GET" }, token);
-}
-
-export function joinRoom(token: string, roomId: number): Promise<Room> {
-  return request<Room>(`/api/rooms/${roomId}/join`, { method: "POST" }, token);
 }
 
 export function openDirectRoom(token: string, userId: number): Promise<Room> {
