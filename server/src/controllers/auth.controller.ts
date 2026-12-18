@@ -74,7 +74,7 @@ export const sendOtp = async (req: Request, res: Response) => {
       update: fields,
       create: { phone, ...fields },
     });
-
+    console.log(code);
     try {
       await sendSms(phone, `ChatApp code: ${code}`);
     } catch (err) {
