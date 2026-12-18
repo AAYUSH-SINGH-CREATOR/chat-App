@@ -1,11 +1,8 @@
 import { Router, Response, RequestHandler } from "express";
 import { register, login, me, updateAvatar, sendOtp} from "../controllers/auth.controller";
 import {
-  listUsers,
+  searchUsers,
   getMyRooms,
-  createRoom,
-  getPublicRooms,
-  joinRoom,
   openDirect,
   getRoomMessages,
   searchRoom,
@@ -46,12 +43,9 @@ router.post("/api/auth/login", login);
 router.get("/api/auth/me", requireAuth, me);
 router.post("/api/auth/avatar", requireAuth, avatarUpload.single("avatar"), safe(updateAvatar));
 router.use(["/api/rooms", "/api/users"], requireAuth);
-router.get("/api/users", safe(listUsers));
+router.get("/api/users", safe(searchUsers));
 router.get("/api/rooms", safe(getMyRooms));
-router.post("/api/rooms", safe(createRoom));
-router.get("/api/rooms/public", safe(getPublicRooms)); 
 router.post("/api/rooms/direct", safe(openDirect));
-router.post("/api/rooms/:id/join", safe(joinRoom));
 router.get("/api/rooms/:id/messages", safe(getRoomMessages));
 router.get("/api/rooms/:id/search", safe(searchRoom));
 router.post("/api/rooms/:id/upload", requireMember, fileUpload.single("file"), safe(uploadFile));
