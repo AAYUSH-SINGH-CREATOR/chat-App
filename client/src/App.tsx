@@ -4,13 +4,9 @@ import MessageInput from "./components/MessageInput";
 import MessageList from "./components/MessageList";
 import Sidebar from "./components/Sidebar";
 import {
-  createRoom,
   fetchCurrentUser,
   fetchMyRooms,
-  fetchPublicRooms,
   fetchRoomMessages,
-  fetchUsers,
-  joinRoom,
   openDirectRoom,
   resolveAssetUrl,
   searchRoomMessages,
@@ -20,9 +16,7 @@ import {
 import { connectSocket, disconnectSocket, socket } from "./lib/socket";
 import type {
   AuthResponse,
-  DirectoryUser,
   Message,
-  PublicRoom,
   ReactionEmoji,
   Room,
   User,
@@ -43,8 +37,6 @@ function App() {
   );
 
   const [rooms, setRooms] = useState<Room[]>([]);
-  const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
-  const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [activeRoomId, setActiveRoomId] = useState<number | null>(null);
   const activeRoomIdRef = useRef<number | null>(null);
 
@@ -75,8 +67,6 @@ function App() {
     setToken(null);
     setUser(null);
     setRooms([]);
-    setPublicRooms([]);
-    setUsers([]);
     setActiveRoomId(null);
     setMessages([]);
     setHasMore(false);
@@ -135,29 +125,16 @@ function App() {
     });
   }, []);
 
-  const refreshPublicRooms = useCallback(() => {
-    if (!token) return;
-    fetchPublicRooms(token)
-      .then(setPublicRooms)
-      .catch((err) => console.error("Failed to load public rooms:", err));
-  }, [token]);
-
-  // Load rooms, users, and connect Socket.IO once authenticated
+  // Load the current user's rooms and connect Socket.IO once authenticated
   useEffect(() => {
     if (!token || !user) return;
 
     let cancelled = false;
 
-    Promise.all([
-      fetchMyRooms(token),
-      fetchUsers(token),
-      fetchPublicRooms(token),
-    ])
-      .then(([myRooms, directoryUsers, pubRooms]) => {
+    fetchMyRooms(token)
+      .then((myRooms) => {
         if (cancelled) return;
         setRooms(myRooms);
-        setUsers(directoryUsers);
-        setPublicRooms(pubRooms);
         setActiveRoomId((prev) => {
           if (prev !== null && myRooms.some((r) => r.id === prev)) {
             return prev;
@@ -368,38 +345,13 @@ function App() {
     }
   };
 
-  const handleCreateRoom = useCallback(
-    async (name: string) => {
-      if (!token) return;
-      const room = await createRoom(token, name);
-      setRooms((prev) => [...prev, room]);
-      setActiveRoomId(room.id);
-      setSidebarOpen(false);
-    },
-    [token]
-  );
-
-  const handleJoinRoom = useCallback(
-    async (roomId: number) => {
-      if (!token) return;
-      const room = await joinRoom(token, roomId);
-      setRooms((prev) =>
-        prev.some((r) => r.id === room.id) ? prev : [...prev, room]
-      );
-      setPublicRooms((prev) => prev.filter((r) => r.id !== roomId));
-      setActiveRoomId(room.id);
-      setSidebarOpen(false);
-    },
-    [token]
-  );
-
   const handleOpenDirect = useCallback(
     async (userId: number) => {
       if (!token) return;
       const room = await openDirectRoom(token, userId);
-      setRooms((prev) =>
-        prev.some((r) => r.id === room.id) ? prev : [...prev, room]
-      );
+      setRooms((prev) => prev.some((r) => r.id === room.id)
+        ? prev.map((existing) => existing.id === room.id ? room : existing)
+        : [...prev, room]);
       setActiveRoomId(room.id);
       setSidebarOpen(false);
     },
@@ -455,7 +407,7 @@ function App() {
       <div className="min-h-dvh bg-[#111b21] text-[#8696a0] flex items-center justify-center">
         <div className="flex items-center gap-3 text-sm">
           <span className="h-2.5 w-2.5 rounded-full bg-[#00a884] animate-ping" />
-          Connecting to WhatsApp...
+          Loading your conversations…
         </div>
       </div>
     );
@@ -474,29 +426,21 @@ function App() {
     activeRoom?.isDirect &&
     activeRoom.otherUserId !== null &&
     onlineUserIds.has(activeRoom.otherUserId);
-  const activeDmUser =
-    activeRoom?.isDirect && activeRoom.otherUserId !== null
-      ? users.find((u) => u.id === activeRoom.otherUserId)
-      : undefined;
-  const activeDmAvatar = resolveAssetUrl(activeDmUser?.avatarUrl);
+  const activeDmAvatar = resolveAssetUrl(activeRoom?.avatarUrl);
 
   return (
     <div className="h-dvh bg-[#111b21] text-[#e9edef] flex overflow-hidden">
       <Sidebar
+        token={token}
         currentUser={user}
         rooms={rooms}
-        publicRooms={publicRooms}
-        users={users}
         activeRoomId={activeRoomId}
         onlineUserIds={onlineUserIds}
         connectionState={connectionState}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onSelectRoom={setActiveRoomId}
-        onCreateRoom={handleCreateRoom}
-        onJoinRoom={handleJoinRoom}
         onOpenDirect={handleOpenDirect}
-        onRefreshPublicRooms={refreshPublicRooms}
         onUploadAvatar={handleUploadAvatar}
         onLogout={handleLogout}
       />
@@ -557,7 +501,7 @@ function App() {
               </div>
             ) : (
               <h1 className="text-[15px] font-medium text-[#e9edef]">
-                WhatsApp Chat
+                ChatApp
               </h1>
             )}
           </div>

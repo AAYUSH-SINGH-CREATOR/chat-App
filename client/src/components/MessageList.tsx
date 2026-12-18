@@ -113,7 +113,7 @@ export default function MessageList({
           💬
         </div>
         <p className="text-base font-medium text-[#e9edef]">
-          WhatsApp Web Chat
+          Welcome to ChatApp
         </p>
         <p className="text-xs text-[#8696a0] mt-1 max-w-xs">
           Select a chat or channel from the left sidebar to send and receive messages.
