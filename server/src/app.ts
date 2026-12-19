@@ -2,11 +2,13 @@ import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import multer from "multer";
+import swaggerUi from "swagger-ui-express";
 import { pinoHttp } from "pino-http";
 import { env, CLIENT_ORIGINS } from "./config/env";
 import { logger } from "./config/logger";
 import { prisma } from "./config/prisma";
 import { redis } from "./config/redis";
+import { swaggerSpec } from "./config/swagger";
 import { UPLOAD_DIR } from "./config/upload";
 import routes from "./routes";
 
@@ -42,6 +44,11 @@ app.use(
     },
   })
 );
+
+app.get("/api-docs.json", (_req, res) => {
+  res.json(swaggerSpec);
+});
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec, { explorer: true }));
 
 app.use("/", routes);
 

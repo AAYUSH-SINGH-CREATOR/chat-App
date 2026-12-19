@@ -42,9 +42,10 @@ export const swaggerSpec = {
     },
   ],
   tags: [
-    { name: "Auth", description: "Registration, login, session, and avatar" },
-    { name: "Users", description: "User directory" },
-    { name: "Rooms", description: "Channels, public rooms, and direct messages" },
+    { name: "System", description: "Health and service status" },
+    { name: "Auth", description: "Phone OTP, registration, login, session, and avatar" },
+    { name: "Users", description: "User search" },
+    { name: "Rooms", description: "Joined rooms and direct messages" },
     { name: "Messages", description: "Room message history, search, and file uploads" },
   ],
   components: {
@@ -101,24 +102,10 @@ export const swaggerSpec = {
           name: { type: "string", example: "general" },
           isDirect: { type: "boolean", example: false },
           otherUserId: { type: "integer", nullable: true, example: null },
+          avatarUrl: { type: "string", nullable: true, example: null },
           unread: { type: "integer", example: 0 },
         },
-        required: ["id", "name", "isDirect", "otherUserId", "unread"],
-      },
-      PublicRoom: {
-        type: "object",
-        properties: {
-          id: { type: "integer", example: 3 },
-          name: { type: "string", example: "random" },
-          _count: {
-            type: "object",
-            properties: {
-              members: { type: "integer", example: 5 },
-            },
-            required: ["members"],
-          },
-        },
-        required: ["id", "name", "_count"],
+        required: ["id", "name", "isDirect", "otherUserId", "avatarUrl", "unread"],
       },
       Reaction: {
         type: "object",
@@ -164,6 +151,38 @@ export const swaggerSpec = {
     },
   },
   paths: {
+    "/health": {
+      get: {
+        tags: ["System"],
+        summary: "Health check for PostgreSQL and Redis",
+        responses: {
+          "200": {
+            description: "Service is healthy",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { status: { type: "string", example: "ok" } },
+                  required: ["status"],
+                },
+              },
+            },
+          },
+          "503": {
+            description: "Database or Redis unavailable",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { status: { type: "string", example: "unavailable" } },
+                  required: ["status"],
+                },
+              },
+            },
+          },
+        },
+      },
+    },
     "/api/auth/send-otp": {
       post: {
         tags: ["Auth"],
@@ -397,11 +416,20 @@ export const swaggerSpec = {
     "/api/users": {
       get: {
         tags: ["Users"],
-        summary: "List all other registered users",
+        summary: "Search registered users by username",
         security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: "q",
+            in: "query",
+            required: true,
+            description: "Username search query (minimum 2 characters, returns up to 20)",
+            schema: { type: "string", minLength: 2, example: "aay" },
+          },
+        ],
         responses: {
           "200": {
-            description: "Array of users",
+            description: "Matching users",
             content: {
               "application/json": {
                 schema: {
@@ -418,7 +446,7 @@ export const swaggerSpec = {
     "/api/rooms": {
       get: {
         tags: ["Rooms"],
-        summary: "List channels and DMs the current user belongs to",
+        summary: "List rooms and DMs the current user belongs to",
         security: [{ bearerAuth: [] }],
         responses: {
           "200": {
@@ -433,53 +461,6 @@ export const swaggerSpec = {
             },
           },
           "401": { description: "Unauthorized" },
-        },
-      },
-      post: {
-        tags: ["Rooms"],
-        summary: "Create a new public channel",
-        security: [{ bearerAuth: [] }],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["name"],
-                properties: {
-                  name: { type: "string", minLength: 2, maxLength: 30, example: "random" },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          "201": {
-            description: "Created room",
-            content: { "application/json": { schema: { $ref: "#/components/schemas/Room" } } },
-          },
-          "400": { description: "Invalid room name" },
-          "409": { description: "Room name already taken" },
-        },
-      },
-    },
-    "/api/rooms/public": {
-      get: {
-        tags: ["Rooms"],
-        summary: "List public channels the current user has not joined yet",
-        security: [{ bearerAuth: [] }],
-        responses: {
-          "200": {
-            description: "Array of joinable public rooms",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "array",
-                  items: { $ref: "#/components/schemas/PublicRoom" },
-                },
-              },
-            },
-          },
         },
       },
     },
@@ -509,28 +490,6 @@ export const swaggerSpec = {
           },
           "400": { description: "Invalid user" },
           "404": { description: "User not found" },
-        },
-      },
-    },
-    "/api/rooms/{id}/join": {
-      post: {
-        tags: ["Rooms"],
-        summary: "Join a public channel by ID",
-        security: [{ bearerAuth: [] }],
-        parameters: [
-          {
-            name: "id",
-            in: "path",
-            required: true,
-            schema: { type: "integer" },
-          },
-        ],
-        responses: {
-          "200": {
-            description: "Joined room",
-            content: { "application/json": { schema: { $ref: "#/components/schemas/Room" } } },
-          },
-          "404": { description: "Room not found" },
         },
       },
     },
